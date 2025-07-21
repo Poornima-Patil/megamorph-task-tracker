@@ -1,0 +1,145 @@
+<?php
+
+namespace App\Enums;
+
+enum TaskStatusEnum: int
+{
+    case Pending = 0;
+    case Completed = 1;
+    case Delayed = 2;
+    case Missed = 3;
+    case Reassigned = 4;
+    case Assigned = 5; 
+    case Cancelled = 6;
+    case Overdue = 7;
+    case InProgress = 8;
+    case NotStarted = 9;    
+    case OnHold = 10;
+    case Approved = 11;
+    case Rejected = 12;
+
+    public function getStringValue(): string
+    {
+        return match($this) {
+            self::Pending => 'pending',
+            self::Completed => 'completed',
+            self::Delayed => 'delayed',
+            self::Missed => 'missed',
+            self::Reassigned => 'reassigned',
+            self::Assigned => 'assigned',
+            self::Cancelled => 'cancelled',
+            self::Overdue => 'overdue',
+            self::InProgress => 'in_progress',
+            self::NotStarted => 'not_started',
+            self::OnHold => 'on_hold',
+            self::Approved => 'approved',
+            self::Rejected => 'rejected',
+        };
+    }
+
+    public function getLabel(): string
+    {
+        return match($this) {
+            self::Pending => 'Pending',
+            self::Completed => 'Completed',
+            self::Delayed => 'Delayed',
+            self::Missed => 'Missed',
+            self::Reassigned => 'Reassigned',
+            self::Assigned => 'Assigned',
+            self::Cancelled => 'Cancelled',
+            self::Overdue => 'Overdue',
+            self::InProgress => 'In Progress',
+            self::NotStarted => 'Not Started',
+            self::OnHold => 'On Hold',
+            self::Approved => 'Approved',
+            self::Rejected => 'Rejected',
+        };
+    }
+
+    public static function getStringValues(): array
+    {
+        return array_map(fn($case) => $case->getStringValue(), self::cases());
+    }
+
+    public static function fromString(string $value): ?self
+    {
+        foreach (self::cases() as $case) {
+            if ($case->getStringValue() === $value) {
+                return $case;
+            }
+        }
+        return null;
+    }
+
+    public static function options(): array
+    {
+        return [
+            self::Pending->value => 'Pending',
+            self::Completed->value => 'Completed',
+            self::Delayed->value => 'Delayed',
+            self::Missed->value => 'Missed',
+            self::Reassigned->value => 'Reassigned',
+            self::Assigned->value => 'Assigned',
+            self::Cancelled->value => 'Cancelled',
+            self::Overdue->value => 'Overdue',
+            self::InProgress->value => 'In Progress',
+            self::NotStarted->value => 'Not Started',
+            self::OnHold->value => 'On Hold',
+            self::Approved->value => 'Approved',
+            self::Rejected->value => 'Rejected',
+        ];
+    }
+
+    public static function stringOptions(): array
+    {
+        $options = [];
+        foreach (self::cases() as $case) {
+            $options[$case->getStringValue()] = $case->getLabel();
+        }
+        return $options;
+    }
+
+    public static function labels(): array
+    {
+        return [
+            self::Pending->name => 'Pending',
+            self::Completed->name => 'Completed',
+            self::Delayed->name => 'Delayed',
+            self::Missed->name => 'Missed',
+            self::Reassigned->name => 'Reassigned',
+            self::Assigned->name => 'Assigned',
+            self::Cancelled->name => 'Cancelled',
+            self::Overdue->name => 'Overdue',
+            self::InProgress->name => 'In Progress',
+            self::NotStarted->name => 'Not Started',
+            self::OnHold->name => 'On Hold',
+            self::Approved->name => 'Approved',
+            self::Rejected->name => 'Rejected',
+        ];
+    }
+
+    // Role-based options for Filament
+    public static function getOptionsForRole(string $role): array
+    {
+        $allOptions = self::stringOptions();
+        
+        return match($role) {
+            'Super Admin' => $allOptions,
+            'Manager' => [
+                self::Reassigned->getStringValue() => self::Reassigned->getLabel(),
+                self::Cancelled->getStringValue() => self::Cancelled->getLabel(),
+                self::Approved->getStringValue() => self::Approved->getLabel(),
+                self::Completed->getStringValue() => self::Completed->getLabel(),
+                self::InProgress->getStringValue() => self::InProgress->getLabel(),
+                self::OnHold->getStringValue() => self::OnHold->getLabel(),
+                self::Rejected->getStringValue() => self::Rejected->getLabel(),
+            ],
+            'Employee' => [
+                self::InProgress->getStringValue() => self::InProgress->getLabel(),
+                self::OnHold->getStringValue() => self::OnHold->getLabel(),
+                self::Completed->getStringValue() => self::Completed->getLabel(),
+            ],
+            default => []
+        };
+    }
+}

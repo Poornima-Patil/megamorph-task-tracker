@@ -1,0 +1,148 @@
+<?php
+
+namespace App\Filament\Resources;
+
+use App\Filament\Resources\TaskOccurrenceResource\Pages;
+use App\Models\TaskOccurrence;
+use Filament\Forms;
+use Filament\Forms\Form;
+use Filament\Tables;
+use Filament\Tables\Table;
+use Filament\Resources\Resource;
+use Filament\Tables\Columns\{TextColumn, BadgeColumn, DateColumn};
+use Filament\Forms\Components\{Textarea, DatePicker, DateTimePicker, Select, FileUpload};
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Auth;
+use App\Enums\TaskStatusEnum;
+
+
+class TaskOccurrenceResource extends Resource
+{
+    protected static ?string $model = TaskOccurrence::class;
+
+    protected static ?string $navigationIcon = 'heroicon-o-clipboard-document-check';
+    protected static ?string $navigationGroup = 'Task Management';
+    protected static ?string $label = 'Task Execution';
+    protected static ?string $navigationLabel = 'Task Executions';
+
+    public static function form(Form $form): Form
+    {
+        return $form->schema([
+            Select::make('task_template_id')
+                ->relationship('taskTemplate', 'name')
+                ->label('Task')
+                ->disabled()
+                ->required(),
+            Select::make('assigned_to')
+                ->label('Assigned To')
+                ->options(function () {
+                    $user = auth()->user();
+
+                    if ($user->hasRole('Super Admin')) {
+                        return \App\Models\User::where('department_id', $user->department_id)->pluck('first_name', 'id');                    }
+
+                    if ($user->hasRole('Manager')) {
+                        return \App\Models\User::where('department_id', $user->department_id)->pluck('first_name', 'id');
+                    }
+
+                    return [];
+                })
+                ->searchable()
+                ->preload()
+                ->required()
+                ->disabled(fn () => !auth()->user()->hasAnyRole(['Super Admin', 'Manager'])),
+            DatePicker::make('due_date')
+                ->label('Due Date')
+                ->disabled()
+                ->required(),
+
+            DateTimePicker::make('completed_at')
+                ->label('Completed At'),
+
+           Select::make('status')
+    ->options(function () {
+        $user = auth()->user();
+        $userRole = $user->getRoleNames()->first(); // Get the first role
+        
+        return TaskStatusEnum::getOptionsForRole($userRole);
+    })
+    ->required(),
+            Textarea::make('remarks')
+                ->label('Remarks')
+                ->rows(3),
+
+            FileUpload::make('proof')
+                ->label('Upload Document')
+                ->disk('public')
+                ->directory('task-proofs')
+                ->preserveFilenames()
+                ->visibility('private')
+                ->enableDownload()
+                ->enableOpen()
+                ->maxSize(5120)
+                ->multiple(false),
+        ]);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table
+            ->columns([
+                TextColumn::make('taskTemplate.name')->label('Task')->searchable(),
+                TextColumn::make('assignee.first_name')->label('Assigned To')->sortable(),
+                TextColumn::make('due_date')->label('Due Date'),
+                TextColumn::make('completed_at')->label('Completed At'),
+                BadgeColumn::make('status')
+                    ->colors([
+                        'gray' => 'pending',
+                        'success' => 'completed',
+                        'warning' => 'delayed',
+                        'danger' => 'missed',
+                    ])
+                    ->sortable(),
+            ])
+            ->defaultSort('due_date', 'desc');
+    }
+
+    public static function getRelations(): array
+    {
+        return [
+            \App\Filament\Resources\TaskOccurrenceResource\RelationManagers\StatusLogsRelationManager::class,
+        ];
+    }
+
+
+    public static function getPages(): array
+    {
+        return [
+            'index' => Pages\ListTaskOccurrences::route('/'),
+            'edit' => Pages\EditTaskOccurrence::route('/{record}/edit'),
+        ];
+    }
+
+    public static function getEloquentQuery(): Builder
+    {
+        $user = Auth::user();
+
+        $query = parent::getEloquentQuery()->with('taskTemplate');
+        // Super Admin sees all
+        if ($user->hasRole('Super Admin')) {
+            return $query;
+        }
+
+        // Manager sees all task occurrences in their department
+        if ($user->hasRole('Manager')) {
+            return $query->whereHas('taskTemplate', function ($q) use ($user) {
+                $q->where('department_id', $user->department_id);
+            });
+        }
+
+        // Employee sees only tasks assigned to them
+        if ($user->hasRole('Employee')) {
+            return $query->where('assigned_to', $user->id);
+        }
+
+        // Default: restrict everything
+        return $query->whereNull('id'); // returns no records
+    }
+}

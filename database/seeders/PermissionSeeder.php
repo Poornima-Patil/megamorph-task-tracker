@@ -1,0 +1,22 @@
+<?php
+
+namespace Database\Seeders;
+
+use Illuminate\Database\Seeder;
+use Spatie\Permission\Models\Permission;
+
+class PermissionSeeder extends Seeder
+{
+    public function run(): void
+    {
+        $models = ['user', 'department', 'role', 'permission','task_frequency','task_template', 'task_template', 'task_occurrence'] ;
+
+        $actions = ['view', 'create', 'edit', 'delete'];
+
+        foreach ($models as $model) {
+            foreach ($actions as $action) {
+                Permission::firstOrCreate(['name' => "{$action} {$model}"]);
+            }
+        }
+    }
+}
