@@ -17,11 +17,18 @@ class User extends Authenticatable
         'contact_number',
         'department_id',
         'password',
+        'is_approver', // New field to indicate if the user can approve tasks
+        'designation_id',
     ];
 
     protected $casts = [
         'email_verified_at' => 'datetime',
     ];
+
+    public function designation()
+    {
+        return $this->belongsTo(\App\Models\Designation::class);
+    }
 
     public function department()
     {
@@ -41,4 +48,16 @@ class User extends Authenticatable
     {
         return $this->hasOne(Department::class, 'hod_user_id');
     }
+
+    public function assginedTasks()
+    {
+        return $this->hasMany(TaskOccurrence::class, 'assigned_to');
+    }
+
+    public function kpiRatings()
+    {
+        return $this->hasMany(KPIRating::class);
+    }
+
+
 }

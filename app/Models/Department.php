@@ -29,4 +29,10 @@ class Department extends Model
     {
         return $this->hasMany(User::class, 'department_id');
     }
+
+    public function designations()
+    {
+        return $this->hasMany(Designation::class);
+    }
+
 }

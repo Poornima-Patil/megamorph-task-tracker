@@ -19,8 +19,10 @@ return new class extends Migration
 
             $table->date('due_date');
             $table->dateTime('completed_at')->nullable();
-            $table->enum('status', TaskStatusEnum::getStringValues())->default(TaskStatusEnum::Pending->getStringValue());
+            $table->tinyInteger('status')->default(TaskStatusEnum::Pending->value);
             $table->text('remarks')->nullable();
+            $table->date('expiry_date')->nullable();
+
             $table->timestamps();
 
             // Prevent duplicate tasks for the same template and date

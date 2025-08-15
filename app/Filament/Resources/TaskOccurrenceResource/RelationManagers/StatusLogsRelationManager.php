@@ -10,6 +10,7 @@ use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\BadgeColumn;
 use Filament\Tables\Columns\DateTimeColumn;
+use App\Enums\TaskStatusEnum;
 
 class StatusLogsRelationManager extends RelationManager
 {
@@ -50,15 +51,11 @@ class StatusLogsRelationManager extends RelationManager
 
                 TextColumn::make('old_status')
                     ->label('Old Status')
-                    ->searchable(),
+                    ->formatStateUsing(fn ($state) => TaskStatusEnum::tryFrom((int) $state)?->getLabel() ?? '-'),
 
                 TextColumn::make('new_status')
                     ->label('New Status')
-                    ->searchable(),
-
-                TextColumn::make('assignedTo.first_name')
-                    ->label('Assigned To'),
-
+                    ->formatStateUsing(fn ($state) => TaskStatusEnum::tryFrom((int) $state)?->getLabel() ?? '-'),
 
                 TextColumn::make('created_at')
                     ->label('Changed At')

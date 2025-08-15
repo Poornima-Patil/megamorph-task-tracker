@@ -1,6 +1,6 @@
 <?php
 
-namespace Database\Seeders;
+namespace App\Providers\database\seeders;
 
 use App\Models\TaskFrequency;
 use Illuminate\Database\Seeder;

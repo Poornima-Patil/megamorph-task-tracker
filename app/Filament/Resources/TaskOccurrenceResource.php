@@ -3,18 +3,21 @@
 namespace App\Filament\Resources;
 
 use App\Filament\Resources\TaskOccurrenceResource\Pages;
+use App\Filament\Resources\TaskOccurrenceResource\Actions\ApprovalActions; // ✅ Import the actions
+use App\Filament\Resources\TaskOccurrenceResource\Actions\SetNextRenewalDateAction;
 use App\Models\TaskOccurrence;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Filament\Resources\Resource;
-use Filament\Tables\Columns\{TextColumn, BadgeColumn, DateColumn};
-use Filament\Forms\Components\{Textarea, DatePicker, DateTimePicker, Select, FileUpload};
+use Filament\Tables\Columns\{TextColumn, BadgeColumn};
+use Filament\Forms\Components\{Textarea, DatePicker, Select, FileUpload};
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 use App\Enums\TaskStatusEnum;
-
+use App\Enums\TaskStatusLogStatusEnum;
+use App\Filament\Resources\TaskOccurrenceResource\RelationManagers\StatusLogsRelationManager;
 
 class TaskOccurrenceResource extends Resource
 {
@@ -39,7 +42,8 @@ class TaskOccurrenceResource extends Resource
                     $user = auth()->user();
 
                     if ($user->hasRole('Super Admin')) {
-                        return \App\Models\User::where('department_id', $user->department_id)->pluck('first_name', 'id');                    }
+                        return \App\Models\User::where('department_id', $user->department_id)->pluck('first_name', 'id');
+                    }
 
                     if ($user->hasRole('Manager')) {
                         return \App\Models\User::where('department_id', $user->department_id)->pluck('first_name', 'id');
@@ -50,23 +54,24 @@ class TaskOccurrenceResource extends Resource
                 ->searchable()
                 ->preload()
                 ->required()
-                ->disabled(fn () => !auth()->user()->hasAnyRole(['Super Admin', 'Manager'])),
+                ->disabled(fn() => !auth()->user()->hasAnyRole(['Super Admin', 'Manager'])),
             DatePicker::make('due_date')
                 ->label('Due Date')
                 ->disabled()
                 ->required(),
 
-            DateTimePicker::make('completed_at')
-                ->label('Completed At'),
+            //DateTimePicker::make('completed_at')
+            //  ->label('Completed At'),
 
-           Select::make('status')
-    ->options(function () {
-        $user = auth()->user();
-        $userRole = $user->getRoleNames()->first(); // Get the first role
-        
-        return TaskStatusEnum::getOptionsForRole($userRole);
-    })
-    ->required(),
+            Select::make('status')
+                ->options(function () {
+                    $user = auth()->user();
+                    $userRole = $user->getRoleNames()->first();
+
+                    return TaskStatusEnum::getOptionsForRole($userRole); // ✅ This now returns integer values
+                })
+                ->required(),
+
             Textarea::make('remarks')
                 ->label('Remarks')
                 ->rows(3),
@@ -90,16 +95,51 @@ class TaskOccurrenceResource extends Resource
             ->columns([
                 TextColumn::make('taskTemplate.name')->label('Task')->searchable(),
                 TextColumn::make('assignee.first_name')->label('Assigned To')->sortable(),
-                TextColumn::make('due_date')->label('Due Date'),
-                TextColumn::make('completed_at')->label('Completed At'),
+                TextColumn::make('due_date')->label('Due Date')->date(),
+                TextColumn::make('completed_at')
+                    ->label('Completed At')
+                    ->dateTime()
+                    ->placeholder('Not completed')
+                    ->sortable(),
                 BadgeColumn::make('status')
+                    ->formatStateUsing(fn($state) => $state->getLabel())
                     ->colors([
-                        'gray' => 'pending',
-                        'success' => 'completed',
-                        'warning' => 'delayed',
-                        'danger' => 'missed',
+                        'gray' => TaskStatusEnum::Pending->value,
+                        'primary' => TaskStatusEnum::Assigned->value,
+                        'info' => TaskStatusEnum::NotStarted->value,
+                        'warning' => [TaskStatusEnum::Delayed->value, TaskStatusEnum::OnHold->value, TaskStatusEnum::ApprovalPending->value],
+                        'success' => [TaskStatusEnum::Completed->value, TaskStatusEnum::Approved->value, TaskStatusEnum::Finished->value],
+                        'danger' => [TaskStatusEnum::Missed->value, TaskStatusEnum::Cancelled->value, TaskStatusEnum::Rejected->value],
+                        'secondary' => [TaskStatusEnum::Reassigned->value, TaskStatusEnum::InProgress->value],
                     ])
                     ->sortable(),
+                TextColumn::make('approver_email')
+                    ->label('Approver')
+                    ->getStateUsing(function ($record) {
+                        // Safe access to the relationship
+                        if (!$record->taskTemplate || !$record->taskTemplate->approval_required) {
+                            return null; // This will show the placeholder
+                        }
+                        return $record->taskTemplate->approver_email;
+                    })
+                    ->placeholder('No approver set'),
+                //->visible(fn($record) => $record->taskTemplate?->approval_required ?? false),
+                TextColumn::make('expiry_date')
+                    ->label('Expiry Date')
+                    ->date()
+                    ->visible(function ($record) {
+                        return $record && $record->taskTemplate?->is_renewal === true;
+                    }),
+
+            ])
+            ->actions([
+                Tables\Actions\ViewAction::make()
+                    ->color('info'), // ✅ Add this to access the view page
+                Tables\Actions\EditAction::make(),
+                SetNextRenewalDateAction::make(),
+                // Approval actions (still visible in table)
+                ApprovalActions::approve(),
+                ApprovalActions::reject(),
             ])
             ->defaultSort('due_date', 'desc');
     }
@@ -110,7 +150,6 @@ class TaskOccurrenceResource extends Resource
             \App\Filament\Resources\TaskOccurrenceResource\RelationManagers\StatusLogsRelationManager::class,
         ];
     }
-
 
     public static function getPages(): array
     {
@@ -125,6 +164,7 @@ class TaskOccurrenceResource extends Resource
         $user = Auth::user();
 
         $query = parent::getEloquentQuery()->with('taskTemplate');
+
         // Super Admin sees all
         if ($user->hasRole('Super Admin')) {
             return $query;
@@ -143,6 +183,6 @@ class TaskOccurrenceResource extends Resource
         }
 
         // Default: restrict everything
-        return $query->whereNull('id'); // returns no records
+        return $query->whereNull('id');
     }
 }

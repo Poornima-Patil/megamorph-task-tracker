@@ -14,6 +14,7 @@ class RoleResource extends Resource
 {
     protected static ?string $model = Role::class;
     protected static ?string $navigationIcon = 'heroicon-o-shield-check';
+    protected static ?string $navigationGroup = 'Admin Operations';
 
     public static function shouldSkipAuthorization(): bool
     {

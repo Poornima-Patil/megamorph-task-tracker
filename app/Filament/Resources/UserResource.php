@@ -14,6 +14,7 @@ class UserResource extends Resource
 {
     protected static ?string $model = User::class;
     protected static ?string $navigationIcon = 'heroicon-o-user';
+    protected static ?string $navigationGroup = 'Admin Operations';
 
     public static function form(Form $form): Form
     {
@@ -36,12 +37,21 @@ class UserResource extends Resource
                 Forms\Components\TextInput::make('password')
                     ->password()
                     ->maxLength(255)
-                    ->dehydrateStateUsing(fn ($state) => $state ? bcrypt($state) : null)
-                    ->required(fn ($record) => $record === null),
+                    ->dehydrateStateUsing(fn($state) => $state ? bcrypt($state) : null)
+                    ->required(fn($record) => $record === null),
                 Forms\Components\Select::make('roles')
                     ->relationship('roles', 'name')
                     ->preload()
                     ->multiple()
+                    ->required(),
+                Forms\Components\Toggle::make('is_approver')
+                    ->label('Is Approver')
+                    ->default(false)
+                    ->helperText('Check if this user can approve tasks'),
+
+                Forms\Components\Select::make('designation_id')
+                    ->label('Designation')
+                    ->relationship('designation', 'name')
                     ->required(),
             ]);
     }
@@ -71,7 +81,15 @@ class UserResource extends Resource
                 Tables\Columns\TextColumn::make('created_at')
                     ->dateTime()
                     ->sortable(),
+                Tables\Columns\IconColumn::make('is_approver')
+                    ->label('Approver')
+                    ->boolean()
+                    ->sortable(),
+                Tables\Columns\TextColumn::make('designation.name')
+                    ->label('Designation')
+                    ->searchable()
             ])
+
             ->filters([
                 //
             ])

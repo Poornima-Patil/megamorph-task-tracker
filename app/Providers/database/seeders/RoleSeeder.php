@@ -1,6 +1,6 @@
 <?php
 
-namespace Database\Seeders;
+namespace App\Providers\database\seeders;
 
 use Illuminate\Database\Seeder;
 use Spatie\Permission\Models\Role;
@@ -13,6 +13,7 @@ class RoleSeeder extends Seeder
             'Super Admin',
             'Manager',
             'Employee',
+            'Auditor'
         ];
 
         foreach ($roles as $role) {

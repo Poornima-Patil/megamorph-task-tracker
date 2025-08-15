@@ -1,6 +1,6 @@
 <?php
 
-namespace Database\Seeders;
+namespace App\Providers\database\seeders;
 
 use Illuminate\Database\Seeder;
 use Spatie\Permission\Models\Permission;
@@ -9,7 +9,11 @@ class PermissionSeeder extends Seeder
 {
     public function run(): void
     {
-        $models = ['user', 'department', 'role', 'permission','task_frequency','task_template', 'task_template', 'task_occurrence'] ;
+        $models = ['user', 'department', 'role', 'permission',
+                     'task_frequency','task_template', 'task_template',
+                    'task_occurrence',
+                    'task_group', 'kpi_rating', 'designation', 'kpi',
+            'tag'];
 
         $actions = ['view', 'create', 'edit', 'delete'];
 

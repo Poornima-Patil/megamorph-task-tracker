@@ -20,6 +20,9 @@ return new class extends Migration
             $table->string('contact_number');
             $table->string('password');
             $table->foreignId('department_id')->nullable()->constrained()->nullOnDelete();
+            $table->boolean('is_approver')->default(false);
+            $table->unsignedBigInteger('designation_id')->nullable();
+            $table->foreign('designation_id')->references('id')->on('designations')->nullOnDelete();
             $table->rememberToken();
             $table->timestamps();
         });

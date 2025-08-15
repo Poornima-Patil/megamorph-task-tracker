@@ -16,4 +16,19 @@ class EditTaskTemplate extends EditRecord
             Actions\DeleteAction::make(),
         ];
     }
+
+    protected function mutateFormDataBeforeSave(array $data): array
+    {
+        if (
+            $data['is_renewal'] &&
+            !empty($data['expiry_date']) &&
+            !empty($data['renewal_days_lead'])
+        ) {
+            $data['start_date'] = now();
+            $data['repeat_date'] = \Carbon\Carbon::parse($data['expiry_date'])
+                ->subDays($data['renewal_days_lead'])
+                ->toDateString();
+        }
+        return $data;
+    }
 }

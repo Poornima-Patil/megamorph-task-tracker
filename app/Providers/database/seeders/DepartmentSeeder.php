@@ -1,16 +1,18 @@
 <?php
 
-namespace Database\Seeders;
+namespace App\Providers\database\seeders;
 
-use Illuminate\Database\Seeder;
 use App\Models\Department;
+use Illuminate\Database\Seeder;
 
 class DepartmentSeeder extends Seeder
 {
     public function run(): void
     {
         $departments = [
-            'HR'
+            'HR',
+            'Security',
+            'Quality',
         ];
 
         foreach ($departments as $name) {

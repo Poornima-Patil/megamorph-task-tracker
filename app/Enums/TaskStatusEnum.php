@@ -9,18 +9,22 @@ enum TaskStatusEnum: int
     case Delayed = 2;
     case Missed = 3;
     case Reassigned = 4;
-    case Assigned = 5; 
+    case Assigned = 5;
     case Cancelled = 6;
     case Overdue = 7;
     case InProgress = 8;
-    case NotStarted = 9;    
+    case NotStarted = 9;
     case OnHold = 10;
     case Approved = 11;
     case Rejected = 12;
+    case ApprovalPending = 13;
+    case Finished   = 14;
+
+    case UPDATE_RENEWAL = 15;
 
     public function getStringValue(): string
     {
-        return match($this) {
+        return match ($this) {
             self::Pending => 'pending',
             self::Completed => 'completed',
             self::Delayed => 'delayed',
@@ -34,12 +38,15 @@ enum TaskStatusEnum: int
             self::OnHold => 'on_hold',
             self::Approved => 'approved',
             self::Rejected => 'rejected',
+            self::ApprovalPending => 'approval_pending',
+            self::Finished => 'finished',
+            self::UPDATE_RENEWAL => 'update_renewal',
         };
     }
 
     public function getLabel(): string
     {
-        return match($this) {
+        return match ($this) {
             self::Pending => 'Pending',
             self::Completed => 'Completed',
             self::Delayed => 'Delayed',
@@ -53,6 +60,9 @@ enum TaskStatusEnum: int
             self::OnHold => 'On Hold',
             self::Approved => 'Approved',
             self::Rejected => 'Rejected',
+            self::ApprovalPending => 'Approval Pending',
+            self::Finished => 'Finished',
+            self::UPDATE_RENEWAL => 'Update Renewal',
         };
     }
 
@@ -87,6 +97,9 @@ enum TaskStatusEnum: int
             self::OnHold->value => 'On Hold',
             self::Approved->value => 'Approved',
             self::Rejected->value => 'Rejected',
+            self::ApprovalPending->value => 'Approval Pending',
+            self::Finished->value => 'Finished',
+            self::UPDATE_RENEWAL->value => 'Update Renewal',
         ];
     }
 
@@ -115,29 +128,31 @@ enum TaskStatusEnum: int
             self::OnHold->name => 'On Hold',
             self::Approved->name => 'Approved',
             self::Rejected->name => 'Rejected',
+            self::ApprovalPending->name => 'Approval Pending',
+            self::Finished->name => 'Finished',
+            self::UPDATE_RENEWAL->name => 'Update Renewal',
         ];
     }
 
     // Role-based options for Filament
     public static function getOptionsForRole(string $role): array
     {
-        $allOptions = self::stringOptions();
-        
-        return match($role) {
-            'Super Admin' => $allOptions,
+        return match ($role) {
+            'Super Admin' => self::options(), // ✅ This already returns integer keys
             'Manager' => [
-                self::Reassigned->getStringValue() => self::Reassigned->getLabel(),
-                self::Cancelled->getStringValue() => self::Cancelled->getLabel(),
-                self::Approved->getStringValue() => self::Approved->getLabel(),
-                self::Completed->getStringValue() => self::Completed->getLabel(),
-                self::InProgress->getStringValue() => self::InProgress->getLabel(),
-                self::OnHold->getStringValue() => self::OnHold->getLabel(),
-                self::Rejected->getStringValue() => self::Rejected->getLabel(),
+                self::Reassigned->value => self::Reassigned->getLabel(),        // ✅ Use ->value for integer
+                self::Cancelled->value => self::Cancelled->getLabel(),          // ✅ Use ->value for integer
+                self::Approved->value => self::Approved->getLabel(),            // ✅ Use ->value for integer
+                self::Completed->value => self::Completed->getLabel(),          // ✅ Use ->value for integer
+                self::InProgress->value => self::InProgress->getLabel(),        // ✅ Use ->value for integer
+                self::OnHold->value => self::OnHold->getLabel(),                // ✅ Use ->value for integer
+                self::Rejected->value => self::Rejected->getLabel(),
+                self::UPDATE_RENEWAL->value =>self::UPDATE_RENEWAL->getLabel(), // ✅ Use ->value for integer
             ],
             'Employee' => [
-                self::InProgress->getStringValue() => self::InProgress->getLabel(),
-                self::OnHold->getStringValue() => self::OnHold->getLabel(),
-                self::Completed->getStringValue() => self::Completed->getLabel(),
+                self::InProgress->value => self::InProgress->getLabel(),        // ✅ Use ->value for integer
+                self::OnHold->value => self::OnHold->getLabel(),                // ✅ Use ->value for integer
+                self::Completed->value => self::Completed->getLabel(),          // ✅ Use ->value for integer
             ],
             default => []
         };
