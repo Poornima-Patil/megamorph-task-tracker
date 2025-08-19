@@ -6,6 +6,7 @@ use App\Filament\Resources\TaskTemplateResource;
 use Filament\Actions;
 use Filament\Resources\Pages\CreateRecord;
 use App\Enums\TaskTemplateStatusEnum;
+use Illuminate\Support\Facades\Log as FacadesLog;
 use Illumintate\Support\Facades\Log;
 
 class CreateTaskTemplate extends CreateRecord
@@ -14,6 +15,10 @@ class CreateTaskTemplate extends CreateRecord
 
     protected function mutateFormDataBeforeSave(array $data): array
     {
+
+        if (!array_key_exists('is_renewal', $data)) {
+            $data['is_renewal'] = false;
+        }
 
         if (
             $data['is_renewal'] &&
@@ -52,6 +57,11 @@ class CreateTaskTemplate extends CreateRecord
             $data['status'] = TaskTemplateStatusEnum::Pending_Approval;
         }
 
+        if (!array_key_exists('is_renewal', $data)) {
+            $data['is_renewal'] = false;
+        }
+
+
         if (
             $data['is_renewal'] &&
             !empty($data['expiry_date']) &&
@@ -69,5 +79,4 @@ class CreateTaskTemplate extends CreateRecord
 
         return $data;
     }
-
 }

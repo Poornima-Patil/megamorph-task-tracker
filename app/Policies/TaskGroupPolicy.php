@@ -9,7 +9,8 @@ class TaskGroupPolicy
 {
     public function viewAny(User $user): bool
     {
-        return $user->hasPermissionTo('view task_group');
+        //return $user->hasPermissionTo('view task_group');
+        return false;
     }
 
     public function view(User $user, TaskGroup $taskGroup): bool
