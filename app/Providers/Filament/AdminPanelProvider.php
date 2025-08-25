@@ -17,6 +17,9 @@ use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
+use App\Filament\Pages\Tenancy\RegisterFactory;
+use App\Models\Factory;
+use App\Filament\Pages\Tenancy\EditFactoryProfile;
 
 class AdminPanelProvider extends PanelProvider
 {
@@ -53,6 +56,9 @@ class AdminPanelProvider extends PanelProvider
             ])
             ->authMiddleware([
                 Authenticate::class,
-            ]);
+            ])
+            ->tenant(Factory::class, ownershipRelationship: 'owner')
+            ->tenantRegistration(RegisterFactory::class)
+            ->tenantProfile(EditFactoryProfile::class);
     }
 }

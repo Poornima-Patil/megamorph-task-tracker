@@ -79,4 +79,5 @@ class CreateTaskTemplate extends CreateRecord
 
         return $data;
     }
+
 }

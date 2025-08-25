@@ -16,7 +16,9 @@ return new class extends Migration
             $table->string('name')->unique();
             $table->text('description')->nullable();
             $table->boolean('is_active')->default(true);
+            $table->foreignId(column: 'factory_id')->constrained();
             $table->timestamps();
+            $table->softDeletes();
         });
     }
 

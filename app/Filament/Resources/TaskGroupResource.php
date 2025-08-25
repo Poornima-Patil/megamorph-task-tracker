@@ -11,6 +11,8 @@ use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Filament\Tables\Actions\Action;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Support\Facades\DB;
 
 class TaskGroupResource extends Resource
@@ -19,6 +21,8 @@ class TaskGroupResource extends Resource
 
     protected static ?string $navigationIcon = 'heroicon-o-rectangle-stack';
     protected static ?string $navigationGroup = 'Task Management';
+
+    protected static ?string $tenantOwnershipRelationshipName = 'factory';
 
 
     public static function form(Form $form): Form
@@ -87,5 +91,12 @@ class TaskGroupResource extends Resource
             'create' => Pages\CreateTaskGroup::route('/create'),
             'edit' => Pages\EditTaskGroup::route('/{record}/edit'),
         ];
+    }
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()
+            ->withoutGlobalScopes([
+                SoftDeletingScope::class,
+            ]);
     }
 }

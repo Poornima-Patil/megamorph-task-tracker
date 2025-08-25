@@ -7,7 +7,7 @@ use App\Enums\TaskStatusEnum;
 use App\Models\TaskStatusLog;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
-
+use Illuminate\Support\Facades\Auth;
 class ApprovalActions
 {
     public static function approve(): Action
@@ -40,6 +40,7 @@ class ApprovalActions
                     'new_status' => TaskStatusEnum::Approved->value,
                     'changed_at' => now(),
                     'assigned_to' => $record->assigned_to,
+                    'factory_id' => Auth::user()->factory_id,
                 ]);
 
                 // Step 3: Then immediately update to "Finished" status with completed_at
@@ -56,6 +57,7 @@ class ApprovalActions
                     'new_status' => TaskStatusEnum::Finished->value,
                     'changed_at' => now(),
                     'assigned_to' => $record->assigned_to,
+                    'factory_id' => Auth::user()->factory_id,
                 ]);
 
                 Notification::make()
@@ -67,7 +69,7 @@ class ApprovalActions
             ->visible(function ($record) {
                 // Only show if:
                 // 1. Task template exists
-                // 2. Task status is ApprovalPending  
+                // 2. Task status is ApprovalPending
                 // 3. Current user's email matches the approver email
                 return $record->taskTemplate &&
                     $record->status === TaskStatusEnum::ApprovalPending &&
@@ -121,7 +123,7 @@ class ApprovalActions
             ->visible(function ($record) {
                 // Only show if:
                 // 1. Task template exists
-                // 2. Task status is ApprovalPending  
+                // 2. Task status is ApprovalPending
                 // 3. Current user's email matches the approver email
                 return $record->taskTemplate &&
                     $record->status === TaskStatusEnum::ApprovalPending &&

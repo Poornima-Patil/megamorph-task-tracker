@@ -9,12 +9,16 @@ use Filament\Forms\Form;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
 
 class DesignationResource extends Resource
 {
     protected static ?string $model = Designation::class;
     protected static ?string $navigationGroup = 'Admin Operations';
     protected static ?string $navigationIcon = 'heroicon-o-academic-cap';
+    protected static ?string $tenantOwnershipRelationshipName = 'factory';
+
 
 
     public static function form(Form $form): Form
@@ -25,7 +29,10 @@ class DesignationResource extends Resource
                     ->required()
                     ->maxLength(255),
                 Forms\Components\Select::make('department_id')
-                    ->relationship('department', 'name')
+                    ->options(
+                        \App\Models\Department::where('factory_id', auth()->user()->factory_id)
+                            ->pluck('name', 'id')
+                    )
                     ->required(),
             ]);
     }
@@ -46,5 +53,12 @@ class DesignationResource extends Resource
             'create' => Pages\CreateDesignation::route('/create'),
             'edit' => Pages\EditDesignation::route('/{record}/edit'),
         ];
+    }
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()
+            ->withoutGlobalScopes([
+                SoftDeletingScope::class,
+            ]);
     }
 }

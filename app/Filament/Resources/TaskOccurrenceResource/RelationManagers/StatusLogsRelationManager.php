@@ -57,6 +57,7 @@ class StatusLogsRelationManager extends RelationManager
                     ->label('New Status')
                     ->formatStateUsing(fn ($state) => TaskStatusEnum::tryFrom((int) $state)?->getLabel() ?? '-'),
 
+                TextColumn::make('remarks'),
                 TextColumn::make('created_at')
                     ->label('Changed At')
                     ->dateTime()

@@ -76,6 +76,10 @@ class ListTaskOccurrences extends ListRecords
                 'label' => 'On Hold',
                 'color' => 'secondary',
             ],
+            TaskStatusEnum::INFOREQUESTED->value => [
+                'label' => 'Info Requested',
+                'color' => 'warning',
+            ]
         ];
 
         // Create tabs only for statuses that have records

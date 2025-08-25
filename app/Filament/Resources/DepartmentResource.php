@@ -11,6 +11,8 @@ use Filament\Tables;
 use Filament\Tables\Table;
 use Filament\Forms\Components\Select;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
 
 
 class DepartmentResource extends Resource
@@ -18,6 +20,8 @@ class DepartmentResource extends Resource
     protected static ?string $model = Department::class;
     protected static ?string $navigationIcon = 'heroicon-o-building-office';
     protected static ?string $navigationGroup = 'Admin Operations';
+    protected static ?string $tenantOwnershipRelationshipName = 'factory';
+
 
     public static function form(Form $form): Form
     {
@@ -29,7 +33,10 @@ class DepartmentResource extends Resource
                 Select::make('hod_user_id')
                     ->label('Head of Department')
                     ->options(
-                        User::role('manager')->get()->pluck('name', 'id') // 👈 Spatie's role scope
+                        User::role('manager')
+                            ->where('factory_id', auth()->user()->factory_id)
+                            ->get()
+                            ->pluck('name', 'id')
                     )
                     ->searchable()
                     ->preload()
@@ -79,5 +86,12 @@ class DepartmentResource extends Resource
             'create' => Pages\CreateDepartment::route('/create'),
             'edit' => Pages\EditDepartment::route('/{record}/edit'),
         ];
+    }
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()
+            ->withoutGlobalScopes([
+                SoftDeletingScope::class,
+            ]);
     }
 }

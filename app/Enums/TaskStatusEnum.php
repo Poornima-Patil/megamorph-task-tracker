@@ -22,6 +22,10 @@ enum TaskStatusEnum: int
 
     case UPDATE_RENEWAL = 15;
 
+    case INFOREQUESTED = 16;
+
+    case INFOPROVIDED = 17;
+
     public function getStringValue(): string
     {
         return match ($this) {
@@ -41,6 +45,8 @@ enum TaskStatusEnum: int
             self::ApprovalPending => 'approval_pending',
             self::Finished => 'finished',
             self::UPDATE_RENEWAL => 'update_renewal',
+            self::INFOREQUESTED => 'info_requested',
+            self::INFOPROVIDED => 'info_provided',
         };
     }
 
@@ -63,6 +69,8 @@ enum TaskStatusEnum: int
             self::ApprovalPending => 'Approval Pending',
             self::Finished => 'Finished',
             self::UPDATE_RENEWAL => 'Update Renewal',
+            self::INFOREQUESTED => 'Info Requested',
+            self::INFOPROVIDED => 'Info Provided',
         };
     }
 
@@ -100,6 +108,8 @@ enum TaskStatusEnum: int
             self::ApprovalPending->value => 'Approval Pending',
             self::Finished->value => 'Finished',
             self::UPDATE_RENEWAL->value => 'Update Renewal',
+            self::INFOREQUESTED->value => 'Info Requested',
+            self::INFOPROVIDED->value => 'Info Provided',
         ];
     }
 
@@ -131,6 +141,8 @@ enum TaskStatusEnum: int
             self::ApprovalPending->name => 'Approval Pending',
             self::Finished->name => 'Finished',
             self::UPDATE_RENEWAL->name => 'Update Renewal',
+            self::INFOREQUESTED->name => 'Info Requested',
+            self::INFOPROVIDED->name => 'Info Provided',
         ];
     }
 
@@ -148,11 +160,13 @@ enum TaskStatusEnum: int
                 self::OnHold->value => self::OnHold->getLabel(),                // ✅ Use ->value for integer
                 self::Rejected->value => self::Rejected->getLabel(),
                 self::UPDATE_RENEWAL->value =>self::UPDATE_RENEWAL->getLabel(), // ✅ Use ->value for integer
+                self::INFOREQUESTED->value =>self::INFOREQUESTED->getLabel(), // ✅ Use ->value for integer
             ],
             'Employee' => [
                 self::InProgress->value => self::InProgress->getLabel(),        // ✅ Use ->value for integer
                 self::OnHold->value => self::OnHold->getLabel(),                // ✅ Use ->value for integer
-                self::Completed->value => self::Completed->getLabel(),          // ✅ Use ->value for integer
+                self::Completed->value => self::Completed->getLabel(),
+               // self::INFOPROVIDED->value => self::INFOPROVIDED->getLabel()    // ✅ Use ->value for integer
             ],
             default => []
         };

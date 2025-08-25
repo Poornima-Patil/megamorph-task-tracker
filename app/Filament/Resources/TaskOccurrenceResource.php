@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Resources\TaskOccurrenceResource\Actions\ProvideInfoAction;
 use App\Filament\Resources\TaskOccurrenceResource\Pages;
 use App\Filament\Resources\TaskOccurrenceResource\Actions\ApprovalActions; // ✅ Import the actions
 use App\Filament\Resources\TaskOccurrenceResource\Actions\SetNextRenewalDateAction;
@@ -11,13 +12,14 @@ use Filament\Forms\Form;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Filament\Resources\Resource;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Filament\Tables\Columns\{TextColumn, BadgeColumn};
 use Filament\Forms\Components\{Textarea, DatePicker, Select, FileUpload};
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 use App\Enums\TaskStatusEnum;
 use App\Enums\TaskStatusLogStatusEnum;
-use App\Filament\Resources\TaskOccurrenceResource\RelationManagers\StatusLogsRelationManager;
+use App\Filament\Resources\TaskOccurrenceResource\Actions\RequestInfoAction; // ✅ Import the actions
 
 class TaskOccurrenceResource extends Resource
 {
@@ -27,12 +29,18 @@ class TaskOccurrenceResource extends Resource
     protected static ?string $navigationGroup = 'Task Management';
     protected static ?string $label = 'Task Execution';
     protected static ?string $navigationLabel = 'Task Executions';
+    protected static ?string $tenantOwnershipRelationshipName = 'factory';
+
 
     public static function form(Form $form): Form
     {
         return $form->schema([
             Select::make('task_template_id')
                 ->relationship('taskTemplate', 'name')
+                ->options(
+                    \App\Models\TaskTemplate::where('factory_id', auth()->user()->factory_id)
+                        ->pluck('name', 'id')
+                )
                 ->label('Task')
                 ->disabled()
                 ->required(),
@@ -41,12 +49,10 @@ class TaskOccurrenceResource extends Resource
                 ->options(function () {
                     $user = auth()->user();
 
-                    if ($user->hasRole('Super Admin')) {
-                        return \App\Models\User::where('department_id', $user->department_id)->pluck('first_name', 'id');
-                    }
-
-                    if ($user->hasRole('Manager')) {
-                        return \App\Models\User::where('department_id', $user->department_id)->pluck('first_name', 'id');
+                    if ($user->hasRole('Super Admin') || $user->hasRole('Manager')) {
+                        return \App\Models\User::where('department_id', $user->department_id)
+                            ->where('factory_id', $user->factory_id)
+                            ->pluck('first_name', 'id');
                     }
 
                     return [];
@@ -86,6 +92,7 @@ class TaskOccurrenceResource extends Resource
                 ->enableOpen()
                 ->maxSize(5120)
                 ->multiple(false),
+            Forms\Components\TextInput::make('factory_id')->default(fn () => auth()->user()->factory_id)->hidden()->disabled(),
         ]);
     }
 
@@ -93,8 +100,36 @@ class TaskOccurrenceResource extends Resource
     {
         return $table
             ->columns([
-                TextColumn::make('taskTemplate.name')->label('Task')->searchable(),
-                TextColumn::make('assignee.first_name')->label('Assigned To')->sortable(),
+                TextColumn::make('taskTemplate.name')
+                    ->label('Task')
+                    ->searchable()
+                    ->formatStateUsing(function ($state, $record) {
+                        $html = '<div>';
+                        $html .= '<div class="font-medium text-gray-900 dark:text-white">' . e($state) . '</div>';
+
+                        $tags = $record->taskTemplate?->tags ?? collect();
+                        if ($tags->count() > 0) {
+                            $html .= '<div class="mt-1.5 flex gap-1 overflow-hidden">';
+                            foreach ($tags->take(3) as $tag) {
+                                $bgColor = $tag->color ? $tag->color . '15' : 'rgb(243 244 246)';
+                                $textColor = $tag->color ?? 'rgb(75 85 99)';
+                                $html .= '<span class="inline-flex items-center px-1.5 py-0.5 rounded-md text-xs font-medium border whitespace-nowrap flex-shrink-0" style="background-color: ' . $bgColor . '; color: ' . $textColor . '; border-color: ' . $textColor . '30">';
+                                $html .= e($tag->name);
+                                $html .= '</span>';
+                            }
+                            if ($tags->count() > 3) {
+                                $remaining = $tags->count() - 3;
+                                $html .= '<span class="inline-flex items-center px-1.5 py-0.5 rounded-md text-xs font-medium bg-gray-100 text-gray-600 border border-gray-300 whitespace-nowrap flex-shrink-0">';
+                                $html .= '+' . $remaining;
+                                $html .= '</span>';
+                            }
+                            $html .= '</div>';
+                        }
+
+                        $html .= '</div>';
+                        return $html;
+                    })
+                    ->html(),                TextColumn::make('assignee.first_name')->label('Assigned To')->sortable(),
                 TextColumn::make('due_date')->label('Due Date')->date(),
                 TextColumn::make('completed_at')
                     ->label('Completed At')
@@ -139,6 +174,8 @@ class TaskOccurrenceResource extends Resource
                 SetNextRenewalDateAction::make(),
                 // Approval actions (still visible in table)
                 ApprovalActions::approve(),
+                RequestInfoAction::request_info(),
+                ProvideInfoAction::provide_info(),
                 ApprovalActions::reject(),
             ])
             ->defaultSort('due_date', 'desc');
@@ -163,7 +200,13 @@ class TaskOccurrenceResource extends Resource
     {
         $user = Auth::user();
 
-        $query = parent::getEloquentQuery()->with('taskTemplate');
+
+        $query = parent::getEloquentQuery()->with('taskTemplate')
+            ->withoutGlobalScopes([
+                SoftDeletingScope::class,
+            ]);
+
+
 
         // Super Admin sees all
         if ($user->hasRole('Super Admin')) {
@@ -185,4 +228,5 @@ class TaskOccurrenceResource extends Resource
         // Default: restrict everything
         return $query->whereNull('id');
     }
+
 }

@@ -4,10 +4,13 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
+
 
 class TaskStatusLog extends Model
 {
-    use HasFactory;
+    use HasFactory, SoftDeletes;
 
     protected $fillable = [
         'task_occurrence_id',
@@ -16,6 +19,8 @@ class TaskStatusLog extends Model
         'new_status',
         'changed_at',
         'assigned_to',
+        'factory_id',
+        'remarks'
     ];
 
     protected $casts = [
@@ -42,4 +47,9 @@ class TaskStatusLog extends Model
         return $this->belongsTo(User::class, 'assigned_to');
     }
 
+
+    public function factory(): BelongsTo
+    {
+        return $this->belongsTo(Factory::class);
+    }
 }

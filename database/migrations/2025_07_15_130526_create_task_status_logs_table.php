@@ -20,7 +20,9 @@ return new class extends Migration
             $table->string('new_status');
             $table->text('remarks')->nullable();
             $table->timestamp('changed_at')->default(now());
+            $table->foreignId(column: 'factory_id')->constrained();
             $table->timestamps();
+            $table->softDeletes();
         });
 
     }

@@ -30,6 +30,8 @@ class TaskTemplateResource extends Resource
 
     protected static ?string $navigationIcon = 'heroicon-o-rectangle-stack';
     protected static ?string $navigationGroup = 'Task Management';
+    protected static ?string $tenantOwnershipRelationshipName = 'factory';
+
 
     public static function form(Form $form): Form
     {
@@ -155,6 +157,8 @@ class TaskTemplateResource extends Resource
                         $record->save();
                     })
                     ->requiresConfirmation(),
+
+
                 Action::make('reject')
                     ->label('Reject')
                     ->color('danger')
@@ -190,6 +194,7 @@ class TaskTemplateResource extends Resource
     public static function getRelations(): array
     {
         return [
+
             //
         ];
     }
@@ -205,7 +210,11 @@ class TaskTemplateResource extends Resource
     public static function getEloquentQuery(): \Illuminate\Database\Eloquent\Builder
     {
         return parent::getEloquentQuery()
+            ->withoutGlobalScopes([
+                SoftDeletingScope::class,
+            ])
             ->where('is_template', false);
+
     }
 
     public static function getFormSchema(): array
@@ -343,17 +352,41 @@ class TaskTemplateResource extends Resource
                 ->required(fn() => auth()->user()->hasRole('manager'))
                 ->helperText('Assign this template to a user in your department'),
 
-            \Filament\Forms\Components\CheckboxList::make('tags')
+            CheckboxList::make('tags')
                 ->label('Tags')
-                ->relationship('tags', 'name')
-                ->options(function () {
-                    return \App\Models\Tag::active()->pluck('name', 'id');
+                ->relationship(
+                    name: 'tags',
+                    titleAttribute: 'name',
+                    modifyQueryUsing: fn ($query) =>
+                    $query->where('tags.factory_id', auth()->user()->factory_id) // 👈 disambiguated
+                )
+                ->saveRelationshipsUsing(function ($component, $state, $record) {
+                    // wipe and re-attach with factory_id in pivot
+                    $record->tags()->sync(
+                        collect($state)->mapWithKeys(fn ($id) => [
+                            $id => ['factory_id' => auth()->user()->factory_id],
+                        ])->toArray()
+                    );
                 })
                 ->searchable()
                 ->bulkToggleable()
                 ->columns(3)
-                ->helperText('Select relevant tags for this task template'),
+                ->helperText('Select relevant tags for this task template')
+
+
         ];
+    }
+
+    public static function mutateFormDataBeforeCreate(array $data): array
+    {
+        $data['factory_id'] = auth()->user()->factory_id;
+        return $data;
+    }
+
+    public static function mutateFormDataBeforeSave(array $data): array
+    {
+        $data['factory_id'] = auth()->user()->factory_id;
+        return $data;
     }
 
 }

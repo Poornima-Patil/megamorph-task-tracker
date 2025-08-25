@@ -6,6 +6,7 @@ use App\Enums\TaskStatusEnum;
 use App\Filament\Resources\TaskOccurrenceResource;
 use Filament\Actions;
 use Filament\Resources\Pages\EditRecord;
+use Illuminate\Support\Facades\Auth;
 
 class EditTaskOccurrence extends EditRecord
 {
@@ -32,6 +33,7 @@ class EditTaskOccurrence extends EditRecord
                 'new_status' => $newStatus->value,
                 'changed_at' => now(),
                 'assigned_to' => $data['assigned_to'] ?? null,
+                'factory_id' => Auth::user()->factory_id,
             ]);
         }
 
@@ -91,6 +93,7 @@ class EditTaskOccurrence extends EditRecord
                     'new_status' => $newStatus->value,
                     'changed_at' => now(),
                     'assigned_to' => $record->assigned_to,
+                    'factory_id' => $record->factory_id,
                 ]);
             }
         }

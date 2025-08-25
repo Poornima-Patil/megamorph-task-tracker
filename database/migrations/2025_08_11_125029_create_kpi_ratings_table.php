@@ -14,7 +14,9 @@ return new class extends Migration
             $table->foreignId('user_id')->constrained()->onDelete('cascade');
             $table->decimal('rating', 5, 2);
             $table->text('comments')->nullable();
+            $table->foreignId(column: 'factory_id')->constrained();
             $table->timestamps();
+            $table->softDeletes();
         });
     }
 

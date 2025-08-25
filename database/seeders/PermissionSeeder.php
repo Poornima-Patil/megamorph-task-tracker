@@ -9,7 +9,7 @@ class PermissionSeeder extends Seeder
 {
     public function run(): void
     {
-        $models = ['user', 'department', 'role', 'permission',
+        $models = ['factory', 'user', 'department', 'role', 'permission',
                      'task_frequency','task_template', 'task_template',
                     'task_occurrence',
                     'task_group', 'kpi_rating', 'designation', 'kpi',
@@ -19,7 +19,7 @@ class PermissionSeeder extends Seeder
 
         foreach ($models as $model) {
             foreach ($actions as $action) {
-                Permission::firstOrCreate(['name' => "{$action} {$model}"]);
+                Permission::firstOrCreate(['name' => "{$action} {$model}" , 'factory_id' => 1 ]);
             }
         }
     }

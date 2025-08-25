@@ -24,7 +24,9 @@ return new class extends Migration
             $table->unsignedBigInteger('designation_id')->nullable();
             $table->foreign('designation_id')->references('id')->on('designations')->nullOnDelete();
             $table->rememberToken();
+            $table->foreignId(column: 'factory_id')->constrained();
             $table->timestamps();
+            $table->softDeletes();
         });
 
         Schema::create('password_reset_tokens', function (Blueprint $table) {

@@ -9,12 +9,16 @@ use Filament\Forms\Form;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
 
 class KPIResource extends Resource
 {
     protected static ?string $model = KPI::class;
     protected static ?string $navigationIcon = 'heroicon-o-chart-bar';
     protected static ?string $navigationGroup = 'Admin Operations';
+    protected static ?string $tenantOwnershipRelationshipName = 'factory';
+
 
     public static function form(Form $form): Form
     {
@@ -22,10 +26,24 @@ class KPIResource extends Resource
             ->schema([
                 Forms\Components\TextInput::make('name')
                     ->required()
-                    ->maxLength(255),
-                Forms\Components\Select::make('designation_id')
-                    ->relationship('designation', 'name')
+                    ->maxLength(255),Forms\Components\Select::make('department_id')
+                    ->relationship(
+                        'department',
+                        'name',
+                        fn ($query) => $query->where('factory_id', \Auth::user()->factory_id)
+                    )
+                    ->reactive()
                     ->required(),
+
+                Forms\Components\Select::make('designation_id')
+                    ->options(fn (callable $get) =>
+                    \App\Models\Designation::where('department_id', $get('department_id'))
+                        ->where('factory_id', \Auth::user()->factory_id)
+                        ->pluck('name', 'id')
+                    )
+                    ->required()
+                    ->disabled(fn (callable $get) => !$get('department_id'))
+                    ->reactive(),
                 Forms\Components\Textarea::make('description'),
                 Forms\Components\TextInput::make('weightage')
                     ->numeric()
@@ -40,6 +58,7 @@ class KPIResource extends Resource
         return $table
             ->columns([
                 Tables\Columns\TextColumn::make('name'),
+                Tables\Columns\TextColumn::make('department.name'),
                 Tables\Columns\TextColumn::make('designation.name')->label('Designation'),
                 Tables\Columns\TextColumn::make('weightage')->label('Weightage (%)'),
             ]);
@@ -52,5 +71,12 @@ class KPIResource extends Resource
             'create' => Pages\CreateKPI::route('/create'),
             'edit' => Pages\EditKPI::route('/{record}/edit'),
         ];
+    }
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()
+            ->withoutGlobalScopes([
+                SoftDeletingScope::class,
+            ]);
     }
 }

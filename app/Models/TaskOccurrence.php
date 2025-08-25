@@ -5,10 +5,13 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use App\Enums\TaskStatusEnum;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
+
 
 class TaskOccurrence extends Model
 {
-    use HasFactory;
+    use HasFactory, SoftDeletes;
 
     protected $fillable = [
         'task_template_id',
@@ -18,6 +21,7 @@ class TaskOccurrence extends Model
         'status',
         'remarks',
         'expiry_date', //
+        'factory_id'
     ];
 
     protected $casts = [
@@ -51,5 +55,10 @@ class TaskOccurrence extends Model
     public function getStatusLabelAttribute()
     {
         return $this->status->getLabel();
+    }
+
+    public function factory(): BelongsTo
+    {
+        return $this->belongsTo(Factory::class);
     }
 }

@@ -10,13 +10,18 @@ public function up() {
 Schema::create('task_groups', function (Blueprint $table) {
 $table->id();
 $table->string('name');
+    $table->foreignId(column: 'factory_id')->constrained();
+
 $table->timestamps();
+$table->softDeletes();
 });
 
 Schema::create('task_group_task_template', function (Blueprint $table) {
 $table->id();
 $table->foreignId('task_group_id')->constrained();
 $table->foreignId('task_template_id')->constrained();
+$table->foreignId(column: 'factory_id')->constrained();
+$table->softDeletes();
 });
 }
 public function down() {

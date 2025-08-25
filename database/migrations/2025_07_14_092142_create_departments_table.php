@@ -12,7 +12,9 @@ return new class extends Migration
             $table->id();
             $table->string('name');
             $table->foreignId('hod_user_id')->nullable();
+            $table->foreignId(column: 'factory_id')->constrained();
             $table->timestamps();
+            $table->softDeletes();
         });
     }
 

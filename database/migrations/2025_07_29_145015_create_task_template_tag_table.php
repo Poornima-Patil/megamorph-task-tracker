@@ -19,6 +19,8 @@ return new class extends Migration
 
             // Ensure a task template can't have the same tag twice
             $table->unique(['task_template_id', 'tag_id']);
+            $table->foreignId(column: 'factory_id')->constrained();
+            $table->softDeletes();
         });
     }
 

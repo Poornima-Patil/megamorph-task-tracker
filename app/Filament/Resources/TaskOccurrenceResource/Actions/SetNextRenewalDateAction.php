@@ -45,6 +45,7 @@ class SetNextRenewalDateAction
                         'new_status' => \App\Enums\TaskStatusEnum::Completed->value,
                         'changed_at' => now(),
                         'assigned_to' => $record->assigned_to,
+                        'factory_id' => $record->factory_id,
                     ]);
 
                     // Approval logic (if needed)
@@ -59,6 +60,7 @@ class SetNextRenewalDateAction
                             'new_status' => \App\Enums\TaskStatusEnum::ApprovalPending->value,
                             'changed_at' => now(),
                             'assigned_to' => $record->assigned_to,
+                            'factory_id' => $record->factory_id,
                         ]);
                     } else {
                         $record->update([
@@ -71,6 +73,7 @@ class SetNextRenewalDateAction
                             'new_status' => \App\Enums\TaskStatusEnum::Finished->value,
                             'changed_at' => now(),
                             'assigned_to' => $record->assigned_to,
+                            'factory_id' => $record->factory_id,
                         ]);
                     }
                 }

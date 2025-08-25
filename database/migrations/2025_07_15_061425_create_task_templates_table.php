@@ -35,8 +35,10 @@ public function up(): void
             $table->boolean('is_one_time')->default(false);
 
             $table->date('expiry_date')->nullable();
+            $table->foreignId(column: 'factory_id')->constrained();
 
             $table->timestamps();
+            $table->softDeletes();
         });
     }
 

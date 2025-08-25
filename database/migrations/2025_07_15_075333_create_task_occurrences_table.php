@@ -27,7 +27,10 @@ return new class extends Migration
 
             // Prevent duplicate tasks for the same template and date
             $table->unique(['task_template_id', 'due_date']);
+            $table->foreignId(column: 'factory_id')->constrained();
+            $table->softDeletes();
         });
+
     }
 
     /**

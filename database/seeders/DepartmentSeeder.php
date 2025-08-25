@@ -19,6 +19,7 @@ class DepartmentSeeder extends Seeder
             Department::create([
                 'name' => $name,
                 'hod_user_id' => null,
+                'factory_id' => 1,
             ]);
         }
     }

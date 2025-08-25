@@ -21,14 +21,16 @@ class GenerateTaskOccurrences extends Command
         $today = now()->startOfDay();
         $daysAhead = (int) $this->option('days');
 
-        $this->info("🚀 Generating task occurrences for the next {$daysAhead} days...");
+        $factory_id=1;
 
+        $this->info("🚀 Generating task occurrences for the next {$daysAhead} days...");
         $templates = TaskTemplate::with(['department.hodUser'])
             ->where('active', true)
             ->where('status', TaskTemplateStatusEnum::Approved->value)
             ->whereNotNull('start_date')
             ->whereNotNull('repeat_date')
             ->where('is_template', false)
+            ->where('factory_id',$factory_id)// Ensure factory context
             ->get();
 
         Log::info("Loaded templates for generation", [
@@ -57,7 +59,7 @@ class GenerateTaskOccurrences extends Command
             if ($template->is_one_time) {
                 $dueDate = $template->repeat_date;
                 // Only generate if not already exists
-                $exists = $template->taskOccurrences()->whereDate('due_date', $dueDate)->exists();
+                $exists = $template->taskOccurrences()->where('factory_id',$factory_id )->whereDate('due_date', $dueDate)->exists();
                 if (!$exists) {
                     $hodUserId = optional($template->department?->hodUser)->id;
                     if (!$hodUserId) {
@@ -71,6 +73,7 @@ class GenerateTaskOccurrences extends Command
                         'assigned_to' => $assignedTo,
                         'due_date' => $dueDate,
                         'status' => TaskStatusEnum::Pending->value,
+                        'factory_id' => $template->factory_id,
                     ]);
 
                     TaskStatusLog::create([
@@ -80,6 +83,7 @@ class GenerateTaskOccurrences extends Command
                         'new_status' => TaskStatusEnum::Pending->value,
                         'changed_at' => now(),
                         'assigned_to' => $task->assigned_to,
+                        'factory_id' => $task->factory_id,
                     ]);
 
                     $generatedForTemplate++;
@@ -138,6 +142,7 @@ class GenerateTaskOccurrences extends Command
                             'due_date' => $occurrenceDate,
                             'expiry_date' => $template->expiry_date,
                             'status' => TaskStatusEnum::Pending->value,
+                            'factory_id' => $template->factory_id,
                         ]);
 
                         Log::info("Created renewal occurrence", [
@@ -154,6 +159,7 @@ class GenerateTaskOccurrences extends Command
                             'new_status' => TaskStatusEnum::Pending->value,
                             'changed_at' => now(),
                             'assigned_to' => $task->assigned_to,
+                            'factory_id' => $task->factory_id,
                         ]);
 
                         $generatedForTemplate++;
@@ -196,6 +202,7 @@ class GenerateTaskOccurrences extends Command
                         'assigned_to' => $assignedTo,
                         'due_date' => $targetDate,
                         'status' => TaskStatusEnum::Pending->value,
+                        'factory_id' => $template->factory_id,
                     ]);
 
                     Log::info("Created non-renewal occurrence", [
@@ -212,6 +219,7 @@ class GenerateTaskOccurrences extends Command
                         'new_status' => TaskStatusEnum::Pending->value,
                         'changed_at' => now(),
                         'assigned_to' => $task->assigned_to,
+                        'factory_id' => $template->factory_id,
                     ]);
 
                     $generatedForTemplate++;

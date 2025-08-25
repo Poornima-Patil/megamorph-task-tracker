@@ -13,19 +13,21 @@ class UserSeeder extends Seeder
 public function run(): void
 {
 // Create the Super Admin role if it doesn't exist
-$superAdminRole = Role::firstOrCreate(['name' => 'Super Admin']);
+$superAdminRole = Role::firstOrCreate(['name' => 'Super Admin', 'factory_id' => 1]);
 
 // Assign all permissions to Super Admin
 $superAdminRole->syncPermissions(Permission::all());
 
 // Create the user
 $user = User::create([
-'first_name'     => 'Super',
+'first_name'     => 'Factory',
 'last_name'      => 'Admin',
-'email'          => 'admin@example.com',
+'email'          => 'factory1-admin@example.com',
 'contact_number' => '9999999999',
 'password'       => bcrypt('password'),
+    'factory_id' => 1,
 'department_id'  => null,
+
 ]);
 
 // Assign role to user

@@ -14,7 +14,9 @@ return new class extends Migration
             $table->foreignId('designation_id')->constrained()->onDelete('cascade');
             $table->text('description')->nullable();
             $table->decimal('weightage', 5, 2); // e.g., 20.00 for 20%
+            $table->foreignId(column: 'factory_id')->constrained();
             $table->timestamps();
+            $table->softDeletes();
         });
     }
 
