@@ -36,11 +36,12 @@ class DepartmentResource extends Resource
                     ->options(
                         User::whereHas('roles', fn($q) => $q->where('name', 'Manager'))
                             ->where('factory_id', auth()->user()->factory_id)
-                            ->pluck('name', 'id')
+                            ->get()
+                            ->mapWithKeys(fn($user) => [
+                                $user->id => "{$user->first_name} {$user->last_name}"
+                            ])
+                            ->toArray()
                     )
-                    ->searchable()
-                    ->preload()
-                    ->nullable(),
                     ->searchable()
                     ->preload()
                     ->nullable(),
