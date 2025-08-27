@@ -34,11 +34,13 @@ class DepartmentResource extends Resource
                 Select::make('hod_user_id')
                     ->label('Head of Department')
                     ->options(
-                        User::role('Manager')
+                        User::whereHas('roles', fn($q) => $q->where('name', 'Manager'))
                             ->where('factory_id', auth()->user()->factory_id)
-                            ->get()
                             ->pluck('name', 'id')
                     )
+                    ->searchable()
+                    ->preload()
+                    ->nullable(),
                     ->searchable()
                     ->preload()
                     ->nullable(),
