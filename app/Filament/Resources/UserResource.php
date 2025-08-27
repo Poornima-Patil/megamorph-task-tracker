@@ -62,8 +62,11 @@ class UserResource extends Resource
                 Forms\Components\Select::make('roles')
                     ->label('Roles')
                     ->multiple()
-                    ->relationship('roles', 'name') // This uses the 'roles' relationship in the User model
-                    ->preload() // Preload roles to prevent loading issues
+                    ->relationship(
+                        'roles',
+                        'name',
+                        fn ($query) => $query->where('factory_id', auth()->user()->factory_id)
+                    )                    ->preload() // Preload roles to prevent loading issues
                     ->required(),
             ]);
     }
