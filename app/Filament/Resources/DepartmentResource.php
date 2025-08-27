@@ -34,7 +34,7 @@ class DepartmentResource extends Resource
                 Select::make('hod_user_id')
                     ->label('Head of Department')
                     ->options(
-                        User::role('manager')
+                        User::role('Manager')
                             ->where('factory_id', auth()->user()->factory_id)
                             ->get()
                             ->pluck('name', 'id')
