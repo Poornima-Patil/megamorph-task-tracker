@@ -8,6 +8,10 @@ use App\Models\TaskStatusLog;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
 use Illuminate\Support\Facades\Auth;
+use App\Mail\InfoRequestedNotification;
+use Illuminate\Support\Facades\Mail;
+
+
 
 class RequestInfoAction
 {
@@ -42,6 +46,16 @@ class RequestInfoAction
                     'factory_id' => Auth::user()->factory_id,
                     'remarks' => $data['request_info_comment'],
                 ]);
+
+                if ($record->assignee) {
+                    Mail::to($record->assignee->email)
+                        ->send(new InfoRequestedNotification(
+                            $record,
+                            $record->assignee,
+                            Auth::user(),
+                            $data['request_info_comment'] ?? ''
+                        ));
+                }
 
                 Notification::make()
                     ->title('Request for More Information')

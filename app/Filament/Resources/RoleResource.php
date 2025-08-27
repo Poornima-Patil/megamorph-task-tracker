@@ -11,6 +11,7 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 use App\Models\Role;
+use Filament\Tables\Actions;
 
 class RoleResource extends Resource
 {
@@ -51,8 +52,12 @@ class RoleResource extends Resource
                     ->sortable(),
                 Tables\Columns\TextColumn::make('created_at')->dateTime()->sortable(),
             ])
+
             ->actions([
-                Tables\Actions\EditAction::make(),
+                Actions\ActionGroup::make([
+                    Tables\Actions\EditAction::make(),
+                    Tables\Actions\ViewAction::make(),
+                ])->label('Actions'),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
@@ -67,6 +72,7 @@ class RoleResource extends Resource
             'index' => Pages\ListRoles::route('/'),
             'create' => Pages\CreateRole::route('/create'),
             'edit' => Pages\EditRole::route('/{record}/edit'),
+            'view'  => Pages\ViewRole::route('/{record}/view')
         ];
     }
     public static function getEloquentQuery(): Builder

@@ -11,7 +11,7 @@ use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
-
+use Filament\Tables\Actions;
 class DesignationResource extends Resource
 {
     protected static ?string $model = Designation::class;
@@ -43,6 +43,13 @@ class DesignationResource extends Resource
             ->columns([
                 Tables\Columns\TextColumn::make('name'),
                 Tables\Columns\TextColumn::make('department.name')->label('Department'),
+            ])
+            ->actions([
+                Actions\ActionGroup::make([
+                    Tables\Actions\EditAction::make(),
+                    Tables\Actions\ViewAction::make(),
+                ])->label('Actions'),
+
             ]);
     }
 
@@ -52,6 +59,7 @@ class DesignationResource extends Resource
             'index' => Pages\ListDesignations::route('/'),
             'create' => Pages\CreateDesignation::route('/create'),
             'edit' => Pages\EditDesignation::route('/{record}/edit'),
+            'view' => Pages\ViewDesignation::route('/{record}/view')
         ];
     }
     public static function getEloquentQuery(): Builder

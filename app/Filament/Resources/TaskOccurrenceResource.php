@@ -20,6 +20,8 @@ use Illuminate\Support\Facades\Auth;
 use App\Enums\TaskStatusEnum;
 use App\Enums\TaskStatusLogStatusEnum;
 use App\Filament\Resources\TaskOccurrenceResource\Actions\RequestInfoAction; // ✅ Import the actions
+use App\Mail\TaskAssignedNotification;
+use Illuminate\Support\Facades\Mail;
 
 class TaskOccurrenceResource extends Resource
 {
@@ -60,7 +62,25 @@ class TaskOccurrenceResource extends Resource
                 ->searchable()
                 ->preload()
                 ->required()
-                ->disabled(fn() => !auth()->user()->hasAnyRole(['Super Admin', 'Manager'])),
+                ->disabled(fn() => !auth()->user()->hasAnyRole(['Super Admin', 'Manager']))
+                ->afterStateUpdated(function ($state, $old, $record) {
+                    // Only send notification if:
+                    // 1. The record exists (not creating new)
+                    // 2. The assigned_to value actually changed
+                    // 3. There's a new assignee
+                    if ($record && $state !== $old && $state) {
+                        $newAssignee = \App\Models\User::find($state);
+
+                        if ($newAssignee) {
+                            // Load the task template relationship
+                            $record->load('taskTemplate');
+
+                            // Send notification
+                            Mail::to($newAssignee->email)
+                                ->send(new TaskAssignedNotification($record, $newAssignee));
+                        }
+                    }
+                }),
             DatePicker::make('due_date')
                 ->label('Due Date')
                 ->disabled()
@@ -92,7 +112,7 @@ class TaskOccurrenceResource extends Resource
                 ->enableOpen()
                 ->maxSize(5120)
                 ->multiple(false),
-            Forms\Components\TextInput::make('factory_id')->default(fn () => auth()->user()->factory_id)->hidden()->disabled(),
+            Forms\Components\TextInput::make('factory_id')->default(fn() => auth()->user()->factory_id)->hidden()->disabled(),
         ]);
     }
 
@@ -129,7 +149,8 @@ class TaskOccurrenceResource extends Resource
                         $html .= '</div>';
                         return $html;
                     })
-                    ->html(),                TextColumn::make('assignee.first_name')->label('Assigned To')->sortable(),
+                    ->html(),
+                TextColumn::make('assignee.first_name')->label('Assigned To')->sortable(),
                 TextColumn::make('due_date')->label('Due Date')->date(),
                 TextColumn::make('completed_at')
                     ->label('Completed At')
@@ -168,15 +189,20 @@ class TaskOccurrenceResource extends Resource
 
             ])
             ->actions([
-                Tables\Actions\ViewAction::make()
-                    ->color('info'), // ✅ Add this to access the view page
-                Tables\Actions\EditAction::make(),
-                SetNextRenewalDateAction::make(),
-                // Approval actions (still visible in table)
-                ApprovalActions::approve(),
-                RequestInfoAction::request_info(),
-                ProvideInfoAction::provide_info(),
-                ApprovalActions::reject(),
+                Tables\Actions\ActionGroup::make([
+                    Tables\Actions\ViewAction::make()
+                        ->color('info'),
+                    Tables\Actions\EditAction::make(),
+                    SetNextRenewalDateAction::make(),
+
+                    // Approval workflow actions
+                    ApprovalActions::approve(),
+                    RequestInfoAction::request_info(),
+                    ProvideInfoAction::provide_info(),
+                    ApprovalActions::reject(),
+                ])
+                    ->label('Actions')
+                    ->icon('heroicon-m-ellipsis-vertical'),
             ])
             ->defaultSort('due_date', 'desc');
     }
@@ -213,6 +239,9 @@ class TaskOccurrenceResource extends Resource
             return $query;
         }
 
+        $query->where('factory_id', $user->factory_id);
+
+
         // Manager sees all task occurrences in their department
         if ($user->hasRole('Manager')) {
             return $query->whereHas('taskTemplate', function ($q) use ($user) {
@@ -228,5 +257,4 @@ class TaskOccurrenceResource extends Resource
         // Default: restrict everything
         return $query->whereNull('id');
     }
-
 }

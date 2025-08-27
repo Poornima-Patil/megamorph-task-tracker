@@ -11,6 +11,7 @@ use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
+use Filament\Tables\Actions;
 
 class KPIResource extends Resource
 {
@@ -61,6 +62,12 @@ class KPIResource extends Resource
                 Tables\Columns\TextColumn::make('department.name'),
                 Tables\Columns\TextColumn::make('designation.name')->label('Designation'),
                 Tables\Columns\TextColumn::make('weightage')->label('Weightage (%)'),
+            ])
+            ->actions([
+                Actions\ActionGroup::make([
+                    Tables\Actions\EditAction::make(),
+                    Tables\Actions\ViewAction::make(),
+                ])->label('Actions'),
             ]);
     }
 
@@ -70,6 +77,7 @@ class KPIResource extends Resource
             'index' => Pages\ListKPIs::route('/'),
             'create' => Pages\CreateKPI::route('/create'),
             'edit' => Pages\EditKPI::route('/{record}/edit'),
+            'view' => Pages\ViewKPI::route('/{record}'),
         ];
     }
     public static function getEloquentQuery(): Builder

@@ -16,14 +16,14 @@ class MarkDelayedTasks extends Command
      *
      * @var string
      */
-    protected $signature = 'tasks:mark-delayed {--dry-run : Show what would be updated without making changes}';
+    protected $signature = 'tasks:mark-delayed {--dry-run : Show what would be updated without making changes} {--factory= : Process tasks for specific factory ID}';
 
     /**
      * The console command description.
      *
      * @var string
      */
-    protected $description = 'Mark task occurrences as delayed if they are past due date + acceptable delay days, and mark completed tasks as finished if completed on time';
+    protected $description = 'Mark task occurrences as delayed if they are past due date + acceptable delay days and are not completed on time or already delayed';
 
     /**
      * Execute the console command.
@@ -31,131 +31,69 @@ class MarkDelayedTasks extends Command
     public function handle()
     {
         $isDryRun = $this->option('dry-run');
+        $factoryId = $this->option('factory');
         $today = now()->startOfDay();
 
         if ($isDryRun) {
             $this->info("🔍 DRY RUN MODE - No changes will be made");
         }
 
+        if ($factoryId) {
+            $this->info("🏭 Processing tasks for Factory ID: {$factoryId}");
+        } else {
+            $this->info("🌐 Processing tasks for ALL factories");
+        }
+
         $this->info("📅 Checking task statuses as of {$today->format('Y-m-d')}...");
 
-        // First, handle completed tasks that should be marked as finished
-        $this->handleCompletedTasks($isDryRun);
-
-        // Then, handle delayed tasks
-        $this->handleDelayedTasks($isDryRun, $today);
+        // Handle delayed tasks
+        $this->handleDelayedTasks($isDryRun, $today, $factoryId);
 
         return Command::SUCCESS;
     }
 
-    private function handleCompletedTasks($isDryRun)
+    private function handleDelayedTasks($isDryRun, $today, $factoryId = null)
     {
-        $this->info("\n🎯 Checking completed tasks that should be marked as finished...");
+        $this->info("\n⏰ Checking ALL tasks for delayed status (excluding only CompletedOntime and Delayed)...");
 
-        // Get tasks that are completed but not yet finished
-        $completedTasks = TaskOccurrence::with(['taskTemplate', 'assignee'])
-            ->where('status', TaskStatusEnum::Completed->value)
-            ->whereNotNull('completed_at')
-            ->get();
-
-        $finishedCount = 0;
-        $lateCompletedCount = 0;
-
-        foreach ($completedTasks as $task) {
-            // Check if task was completed before or on due date
-            $completedDate = Carbon::parse($task->completed_at)->startOfDay();
-            $dueDate = Carbon::parse($task->due_date)->endOfDay();
-
-            if ($completedDate->lte($dueDate)) {
-                // Task completed on time - mark as FINISHED
-                $finishedCount++;
-
-                $this->line("  ✅ Task ID {$task->id}: '{$task->taskTemplate->name}' assigned to {$task->assignee->first_name} {$task->assignee->last_name}");
-                $this->line("     Completed: {$completedDate->format('Y-m-d')} | Due: {$task->due_date->format('Y-m-d')} | Status: Completed → Finished (On Time)");
-
-                if (!$isDryRun) {
-                    $oldStatus = $task->status;
-                    $task->update([
-                        'status' => TaskStatusEnum::Finished->value
-                    ]);
-
-                    // Log the status change
-                    TaskStatusLog::create([
-                        'task_occurrence_id' => $task->id,
-                        'changed_by' => 1, // System user
-                        'old_status' => $oldStatus->value,
-                        'new_status' => TaskStatusEnum::Finished->value,
-                        'changed_at' => now(),
-                        'assigned_to' => $task->assigned_to,
-                    ]);
-
-                    // Log the change
-                    Log::info('Task marked as finished (completed on time)', [
-                        'task_occurrence_id' => $task->id,
-                        'task_template_name' => $task->taskTemplate->name,
-                        'assigned_to' => $task->assignee->first_name . ' ' . $task->assignee->last_name,
-                        'due_date' => $task->due_date->format('Y-m-d'),
-                        'completed_at' => $task->completed_at->format('Y-m-d H:i:s'),
-                        'completed_on_time' => true,
-                        'old_status' => TaskStatusEnum::Completed->getLabel(),
-                        'new_status' => TaskStatusEnum::Finished->getLabel(),
-                    ]);
-                }
-            } else {
-                // Task completed late - keep as COMPLETED or mark as DELAYED
-                $lateCompletedCount++;
-
-                $this->line("  ⏰ Task ID {$task->id}: '{$task->taskTemplate->name}' assigned to {$task->assignee->first_name} {$task->assignee->last_name}");
-                $this->line("     Completed: {$completedDate->format('Y-m-d')} | Due: {$task->due_date->format('Y-m-d')} | Status: Completed (Late) - Keeping as Completed");
-
-                // Optionally, you could mark late completed tasks as "Delayed" instead:
-                // if (!$isDryRun) {
-                //     $task->update(['status' => TaskStatusEnum::Delayed->value]);
-                // }
-            }
-        }
-
-        if ($isDryRun) {
-            $this->info("   ✅ {$finishedCount} completed tasks would be marked as finished (completed on time)");
-            $this->info("   ⏰ {$lateCompletedCount} tasks completed late - will remain as completed");
-        } else {
-            $this->info("   ✅ {$finishedCount} completed tasks marked as finished (completed on time)");
-            $this->info("   ⏰ {$lateCompletedCount} tasks completed late - remaining as completed");
-        }
-    }
-
-    private function handleDelayedTasks($isDryRun, $today)
-    {
-        $this->info("\n⏰ Checking for delayed tasks...");
-
-        // Get task occurrences that are not in final states and might be delayed
-        $taskOccurrences = TaskOccurrence::with(['taskTemplate', 'assignee'])
+        // Get task occurrences that are NOT CompletedOntime and NOT already Delayed
+        $taskOccurrences = TaskOccurrence::with(['taskTemplate', 'assignee', 'factory'])
             ->whereNotIn('status', [
-                TaskStatusEnum::Completed->value,
-                TaskStatusEnum::Delayed->value,
-                TaskStatusEnum::Missed->value,
-                TaskStatusEnum::Cancelled->value,
-                TaskStatusEnum::Approved->value,
-                TaskStatusEnum::Finished->value, // Also exclude finished tasks
+                TaskStatusEnum::CompletedOntime->value,  // Exclude CompletedOntime
+                TaskStatusEnum::Delayed->value,          // Exclude already Delayed
             ])
+            ->when($factoryId, function ($query, $factoryId) {
+                return $query->where('factory_id', $factoryId);
+            })
             ->get();
 
         $delayedCount = 0;
         $checkedCount = 0;
+        $statusCounts = [];
 
         foreach ($taskOccurrences as $task) {
             $checkedCount++;
 
+            // Count statuses being checked
+            $statusLabel = $task->status->getLabel();
+            $statusCounts[$statusLabel] = ($statusCounts[$statusLabel] ?? 0) + 1;
+
             // Calculate the deadline (due_date + acceptable_delay_days)
             $acceptableDelayDays = $task->taskTemplate->acceptable_delay_days ?? 0;
             $deadline = Carbon::parse($task->due_date)->addDays($acceptableDelayDays)->endOfDay();
+            $factoryName = $task->factory ? $task->factory->name : 'N/A';
+            $daysPastDeadline = $today->diffInDays($deadline, false); // negative if past deadline
 
             // Check if the task is past the deadline
             if ($today->gt($deadline)) {
                 $delayedCount++;
 
                 $this->line("  ⚠️  Task ID {$task->id}: '{$task->taskTemplate->name}' assigned to {$task->assignee->first_name} {$task->assignee->last_name}");
-                $this->line("     Due: {$task->due_date->format('Y-m-d')} + {$acceptableDelayDays} grace days = Deadline: {$deadline->format('Y-m-d')}");
+                $this->line("     Factory: {$factoryName}");
+                $this->line("     Due Date: {$task->due_date->format('Y-m-d')}");
+                $this->line("     Grace Period: {$acceptableDelayDays} days");
+                $this->line("     Deadline: {$deadline->format('Y-m-d')}");
+                $this->line("     Days Past Deadline: " . abs($daysPastDeadline));
                 $this->line("     Current Status: {$task->status->getLabel()} → Will be marked as: Delayed");
 
                 if (!$isDryRun) {
@@ -173,6 +111,8 @@ class MarkDelayedTasks extends Command
                         'new_status' => TaskStatusEnum::Delayed->value,
                         'changed_at' => now(),
                         'assigned_to' => $task->assigned_to,
+                        'factory_id' => $task->factory_id,
+                        'remarks' => "Automatically marked as delayed - past deadline by " . abs($daysPastDeadline) . " days (Grace period: {$acceptableDelayDays} days). Previous status: {$oldStatus->getLabel()}"
                     ]);
 
                     // Log the change
@@ -180,25 +120,75 @@ class MarkDelayedTasks extends Command
                         'task_occurrence_id' => $task->id,
                         'task_template_name' => $task->taskTemplate->name,
                         'assigned_to' => $task->assignee->first_name . ' ' . $task->assignee->last_name,
+                        'factory_id' => $task->factory_id,
+                        'factory_name' => $factoryName,
                         'due_date' => $task->due_date->format('Y-m-d'),
                         'acceptable_delay_days' => $acceptableDelayDays,
                         'deadline' => $deadline->format('Y-m-d'),
+                        'days_past_deadline' => abs($daysPastDeadline),
                         'old_status' => $oldStatus->getLabel(),
                         'new_status' => TaskStatusEnum::Delayed->getLabel(),
+                        'previous_status_value' => $oldStatus->value,
                     ]);
                 }
 
                 $this->newLine();
+            } else {
+                // Task is still within grace period - show info in verbose mode
+                if ($this->getOutput()->isVerbose()) {
+                    $daysRemaining = $deadline->diffInDays($today);
+                    $this->line("  ✅ Task ID {$task->id} ({$task->status->getLabel()}): Still within grace period ({$daysRemaining} days remaining)");
+                }
             }
         }
 
+        $factoryInfo = $factoryId ? " in Factory {$factoryId}" : " across all factories";
+
         if ($isDryRun) {
-            $this->info("   📋 {$checkedCount} tasks checked for delays");
-            $this->info("   ⚠️  {$delayedCount} tasks would be marked as delayed");
+            $this->info("   📋 {$checkedCount} tasks checked for delays{$factoryInfo}");
+            $this->info("   ⚠️  {$delayedCount} tasks would be marked as delayed{$factoryInfo}");
             $this->info("   💡 Run without --dry-run to apply changes");
+            $this->info("   💡 Use -v flag for verbose output to see tasks within grace period");
         } else {
-            $this->info("   📋 {$checkedCount} tasks checked for delays");
-            $this->info("   ⚠️  {$delayedCount} tasks marked as delayed");
+            $this->info("   📋 {$checkedCount} tasks checked for delays{$factoryInfo}");
+            $this->info("   ⚠️  {$delayedCount} tasks marked as delayed{$factoryInfo}");
+        }
+
+        // Show summary of statuses that were checked
+        $this->info("\n📊 Statuses checked for delays:");
+        foreach ($statusCounts as $status => $count) {
+            $this->line("   - {$status}: {$count} tasks");
+        }
+
+        // Show what was excluded
+        $this->info("\n🚫 Excluded statuses (not checked for delays):");
+        $this->line("   - " . TaskStatusEnum::CompletedOntime->getLabel() . ": Already completed on time");
+        $this->line("   - " . TaskStatusEnum::Delayed->getLabel() . ": Already marked as delayed");
+
+        // Show all other statuses that WILL be checked
+        $this->info("\n✅ All other statuses are eligible for delay checking, including:");
+        $eligibleStatuses = [
+            TaskStatusEnum::Pending->getLabel(),
+            TaskStatusEnum::Completed->getLabel() . " (late)",
+            TaskStatusEnum::Missed->getLabel(),
+            TaskStatusEnum::Reassigned->getLabel(),
+            TaskStatusEnum::Assigned->getLabel(),
+            TaskStatusEnum::Cancelled->getLabel(),
+            TaskStatusEnum::Overdue->getLabel(),
+            TaskStatusEnum::InProgress->getLabel(),
+            TaskStatusEnum::NotStarted->getLabel(),
+            TaskStatusEnum::OnHold->getLabel(),
+            TaskStatusEnum::Approved->getLabel(),
+            TaskStatusEnum::Rejected->getLabel(),
+            TaskStatusEnum::ApprovalPending->getLabel(),
+            TaskStatusEnum::Finished->getLabel(),
+            TaskStatusEnum::UPDATE_RENEWAL->getLabel(),
+            TaskStatusEnum::INFOREQUESTED->getLabel(),
+            TaskStatusEnum::INFOPROVIDED->getLabel(),
+        ];
+
+        foreach ($eligibleStatuses as $status) {
+            $this->line("   - {$status}");
         }
     }
 }

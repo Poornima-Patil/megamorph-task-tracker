@@ -8,6 +8,8 @@ use Filament\Resources\Pages\ListRecords;
 use Filament\Resources\Components\Tab;
 use Illuminate\Database\Eloquent\Builder;
 use App\Models\TaskOccurrence;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
+use Illuminate\Support\Facades\Auth;
 
 class ListTaskOccurrences extends ListRecords
 {
@@ -20,16 +22,60 @@ class ListTaskOccurrences extends ListRecords
         ];
     }
 
+    protected static function applyRoleBasedFiltering(Builder $query): Builder
+    {
+        $user = Auth::user();
+
+        // Super Admin sees all tasks across all factories
+        if ($user->hasRole('Super Admin')) {
+            return $query;
+        }
+
+        // Apply factory filtering for non-Super Admin users
+        $query->where('factory_id', $user->factory_id);
+
+        // Manager sees all task occurrences in their department within their factory
+        if ($user->hasRole('Manager')) {
+            return $query->whereHas('taskTemplate', function ($q) use ($user) {
+                $q->where('department_id', $user->department_id)
+                    ->where('factory_id', $user->factory_id);
+            });
+        }
+
+        // Employee sees only tasks assigned to them within their factory
+        if ($user->hasRole('Employee')) {
+            return $query->where('assigned_to', $user->id);
+        }
+
+        // Default: restrict everything
+        return $query->whereNull('id');
+    }
+
+    public static function getEloquentQuery(): Builder
+    {
+        $query = parent::getEloquentQuery()->with('taskTemplate')
+            ->withoutGlobalScopes([
+                SoftDeletingScope::class,
+            ]);
+
+        return static::applyRoleBasedFiltering($query);
+    }
+
     public function getTabs(): array
     {
+        // Apply the same filtering logic as getEloquentQuery
+        $baseQuery = static::applyRoleBasedFiltering(
+            TaskOccurrence::query()->with('taskTemplate')
+        );
+
         $tabs = [
             'all' => Tab::make('All Tasks')
-                ->badge(TaskOccurrence::count())
+                ->badge($baseQuery->count())
                 ->badgeColor('primary'),
         ];
 
-        // Get status counts
-        $statusCounts = TaskOccurrence::selectRaw('status, COUNT(*) as count')
+        // Get status counts with the same filtering
+        $statusCounts = (clone $baseQuery)->selectRaw('status, COUNT(*) as count')
             ->groupBy('status')
             ->pluck('count', 'status')
             ->toArray();
@@ -79,7 +125,35 @@ class ListTaskOccurrences extends ListRecords
             TaskStatusEnum::INFOREQUESTED->value => [
                 'label' => 'Info Requested',
                 'color' => 'warning',
-            ]
+            ],
+            TaskStatusEnum::Reassigned->value => [
+                'label' => 'Reassigned',
+                'color' => 'info'
+            ],
+            TaskStatusEnum::CompletedOntime->value => [
+                'label' => 'Completed On Time',
+                'color' => 'success'
+            ],
+            TaskStatusEnum::Missed->value => [
+                'label' => 'Missed',
+                'color' => 'danger'
+            ],
+            TaskStatusEnum::Overdue->value => [
+                'label' => 'Overdue',
+                'color' => 'danger'
+            ],
+            TaskStatusEnum::NotStarted->value => [
+                'label' => 'Not Started',
+                'color' => 'gray'
+            ],
+            TaskStatusEnum::INFOPROVIDED->value => [
+                'label' => 'Info Provided',
+                'color' => 'info'
+            ],
+            TaskStatusEnum::UPDATE_RENEWAL->value => [
+                'label' => 'Update Renewal',
+                'color' => 'warning'
+            ],
         ];
 
         // Create tabs only for statuses that have records

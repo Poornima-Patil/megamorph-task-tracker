@@ -97,4 +97,8 @@ class User extends Authenticatable implements FilamentUser, HasName, HasTenants
         return $this->belongsTo(Factory::class);
     }
 
+    public function assignedTaskOccurrences()
+    {
+        return $this->hasMany(TaskOccurrence::class, 'assigned_to');
+    }
 }

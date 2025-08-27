@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Support\Facades\Auth;
 use Filament\Tables\Table;
 use App\Filament\Resources\UserResource\Pages;
+
 class UserResource extends Resource
 {
     protected static ?string $model = User::class;
@@ -30,32 +31,40 @@ class UserResource extends Resource
                 Forms\Components\TextInput::make('email')->email()->required(),
                 Forms\Components\TextInput::make('contact_number'),
                 Forms\Components\Hidden::make('factory_id')
-                    ->default(fn () => Auth::user()->factory_id)
+                    ->default(fn() => Auth::user()->factory_id)
                     ->required(),
                 Forms\Components\Select::make('department_id')
                     ->label('Department')
-                    ->options(fn ($get) =>
-                    Department::where('factory_id', $get('factory_id') ?? Auth::user()->factory_id)
-                        ->pluck('name', 'id')
+                    ->options(
+                        fn($get) =>
+                        Department::where('factory_id', $get('factory_id') ?? Auth::user()->factory_id)
+                            ->pluck('name', 'id')
                     )
                     ->required()
                     ->reactive(),
                 Forms\Components\Select::make('designation_id')
                     ->label('Designation')
-                    ->options(fn ($get) =>
-                    Designation::where('department_id', $get('department_id'))
-                        ->where('factory_id', $get('factory_id') ?? Auth::user()->factory_id)
-                        ->pluck('name', 'id')
+                    ->options(
+                        fn($get) =>
+                        Designation::where('department_id', $get('department_id'))
+                            ->where('factory_id', $get('factory_id') ?? Auth::user()->factory_id)
+                            ->pluck('name', 'id')
                     )
                     ->required()
                     ->reactive(),
                 Forms\Components\TextInput::make('password')
                     ->password()
                     ->required()
-                    ->dehydrateStateUsing(fn ($state) => bcrypt($state))
+                    ->dehydrateStateUsing(fn($state) => bcrypt($state))
                     ->visibleOn('create'),
                 Forms\Components\Toggle::make('is_approver')
                     ->label('Is Approver'),
+                Forms\Components\Select::make('roles')
+                    ->label('Roles')
+                    ->multiple()
+                    ->relationship('roles', 'name') // This uses the 'roles' relationship in the User model
+                    ->preload() // Preload roles to prevent loading issues
+                    ->required(),
             ]);
     }
 
@@ -70,7 +79,14 @@ class UserResource extends Resource
                 Tables\Columns\TextColumn::make('designation.name')->label('Designation'),
                 Tables\Columns\TextColumn::make('factory.name')->label('Factory'),
                 Tables\Columns\BooleanColumn::make('is_approver')->label('Is Approver'),
+                Tables\Columns\TextColumn::make('roles.name')->label('Roles'),
             ])
+            ->actions(
+                [
+                    Tables\Actions\EditAction::make(),
+                    Tables\Actions\ViewAction::make(),
+                ]
+            )
             ->filters([
                 // Add filters if needed
             ]);
@@ -82,6 +98,7 @@ class UserResource extends Resource
             'index' => Pages\ListUsers::route('/'),
             'create' => Pages\CreateUser::route('/create'),
             'edit' => Pages\EditUser::route('/{record}/edit'),
+            'view'  => Pages\ViewUser::route('/{record}/view')
         ];
     }
     public static function getEloquentQuery(): \Illuminate\Database\Eloquent\Builder
@@ -90,7 +107,5 @@ class UserResource extends Resource
             ->withoutGlobalScopes([
                 SoftDeletingScope::class,
             ]);
-
     }
-
 }

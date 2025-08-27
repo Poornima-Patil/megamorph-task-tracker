@@ -23,6 +23,7 @@ use Filament\Tables\Columns\IconColumn;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Tables\Actions\Action;
 use App\Enums\TaskTemplateStatusEnum;
+use Filament\Tables\Actions;
 
 class TaskTemplateResource extends Resource
 {
@@ -138,51 +139,57 @@ class TaskTemplateResource extends Resource
                     return $record->status?->label() ?? 'Unknown';
                 })
             ])
+
             ->actions([
-                Tables\Actions\EditAction::make(),
-                Action::make('approve')
-                    ->label('Approve')
-                    ->color('success')
-                    ->visible(fn($record) =>
-                        auth()->user()->hasRole('Super Admin') &&
-                        (
-                            ($record->status instanceof \App\Enums\TaskTemplateStatusEnum
-                                ? $record->status->value
-                                : $record->status
-                            ) === \App\Enums\TaskTemplateStatusEnum::Pending_Approval->value
-                        )
-                    )
-                    ->action(function ($record) {
-                        $record->status = TaskTemplateStatusEnum::Approved->value;
-                        $record->save();
-                    })
-                    ->requiresConfirmation(),
+                Actions\ActionGroup::make([
+                    Tables\Actions\EditAction::make(),
+                    Tables\Actions\ViewAction::make(),
 
-
-                Action::make('reject')
-                    ->label('Reject')
-                    ->color('danger')
-                    ->visible(fn($record) =>
-                        auth()->user()->hasRole('Super Admin') &&
-                        (
-                            ($record->status instanceof \App\Enums\TaskTemplateStatusEnum
-                                ? $record->status->value
-                                : $record->status
-                            ) === \App\Enums\TaskTemplateStatusEnum::Pending_Approval->value
+                    Tables\Actions\Action::make('approve')
+                        ->label('Approve')
+                        ->color('success')
+                        ->visible(fn ($record) =>
+                            auth()->user()->hasRole('Super Admin') &&
+                            (
+                                ($record->status instanceof \App\Enums\TaskTemplateStatusEnum
+                                    ? $record->status->value
+                                    : $record->status
+                                ) === \App\Enums\TaskTemplateStatusEnum::Pending_Approval->value
+                            )
                         )
-                    )
-                    ->form([
-                        \Filament\Forms\Components\Textarea::make('reason')
-                            ->label('Reason (optional)')
-                            ->rows(2)
-                            ->nullable(),
-                    ])
-                    ->action(function ($record, array $data) {
-                        $record->status = TaskTemplateStatusEnum::Rejected->value;
-                        $record->save();
-                        // Optionally, store $data['reason'] somewhere
-                    })
-                    ->requiresConfirmation(),
+                        ->action(function ($record) {
+                            $record->status = \App\Enums\TaskTemplateStatusEnum::Approved->value;
+                            $record->save();
+                        })
+                        ->requiresConfirmation(),
+
+                    Tables\Actions\Action::make('reject')
+                        ->label('Reject')
+                        ->color('danger')
+                        ->visible(fn ($record) =>
+                            auth()->user()->hasRole('Super Admin') &&
+                            (
+                                ($record->status instanceof \App\Enums\TaskTemplateStatusEnum
+                                    ? $record->status->value
+                                    : $record->status
+                                ) === \App\Enums\TaskTemplateStatusEnum::Pending_Approval->value
+                            )
+                        )
+                        ->form([
+                            \Filament\Forms\Components\Textarea::make('reason')
+                                ->label('Reason (optional)')
+                                ->rows(2)
+                                ->nullable(),
+                        ])
+                        ->action(function ($record, array $data) {
+                            $record->status = \App\Enums\TaskTemplateStatusEnum::Rejected->value;
+                            $record->save();
+                            // Optionally store $data['reason']
+                        })
+                        ->requiresConfirmation(),
+                ])
+                    ->label('Actions')
+                    ->icon('heroicon-m-ellipsis-vertical'),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
@@ -204,6 +211,7 @@ class TaskTemplateResource extends Resource
         return [
             'index' => Pages\ListTaskTemplates::route('/'),
             'create' => Pages\CreateTaskTemplate::route('/create'),
+            'view' => Pages\ViewTaskTemplate::route('/{record}/view'),
             'edit' => Pages\EditTaskTemplate::route('/{record}/edit'),
         ];
     }
@@ -226,7 +234,9 @@ class TaskTemplateResource extends Resource
                 ->disabled(fn($record) => $record && $record->created_by !== auth()->id()),
 
             \Filament\Forms\Components\Select::make('department_id')
-                ->relationship('department', 'name')
+                ->relationship('department', 'name',
+                    modifyQueryUsing: fn ($query) =>
+                    $query->where('factory_id', auth()->user()->factory_id))
                 ->label('Department')
                 ->required()
                 ->searchable()
@@ -327,8 +337,12 @@ class TaskTemplateResource extends Resource
 
             \Filament\Forms\Components\Select::make('approver_email')
                 ->label('Approver Email')
-                ->options(\App\Models\User::where('is_approver', true)->pluck('email', 'email'))
-                ->visible(fn($get) => $get('approval_required'))
+
+                ->options(
+                    \App\Models\User::where('is_approver', true)
+                        ->where('factory_id', auth()->user()->factory_id)
+                        ->pluck('email', 'email')
+                )                ->visible(fn($get) => $get('approval_required'))
                 ->required(fn($get) => $get('approval_required'))
                 ->searchable()
                 ->helperText('Select the approver for this task template')
@@ -339,7 +353,8 @@ class TaskTemplateResource extends Resource
                 ->relationship('assignedUser', 'first_name')
                 ->options(function ($get) {
                     $departmentId = $get('department_id');
-                    if (!$departmentId) {
+                    $factoryId = auth()->user()->factory_id;
+                    if (!$departmentId || !$factoryId) {
                         return [];
                     }
                     return \App\Models\User::where('department_id', $departmentId)

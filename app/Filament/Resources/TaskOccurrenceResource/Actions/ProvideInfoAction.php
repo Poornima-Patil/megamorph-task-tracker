@@ -8,6 +8,8 @@ use App\Models\TaskStatusLog;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
 use Illuminate\Support\Facades\Auth;
+use App\Mail\InfoProvidedNotification;
+use Illuminate\Support\Facades\Mail;
 
 class ProvideInfoAction
 {
@@ -42,6 +44,20 @@ class ProvideInfoAction
                     'factory_id' => Auth::user()->factory_id,
                     'remarks' => $data['info_comment'],
                 ]);
+
+                // Send notification to the person who requested the info
+                // This could be the approver or manager
+                $notifyUserEmail = $record->taskTemplate->approver_email;
+                if ($notifyUserEmail) {
+                    $notifyUser = \App\Models\User::where('email', $notifyUserEmail)->first();
+                    Mail::to($notifyUser)
+                        ->send(new InfoProvidedNotification(
+                            $record,
+                            Auth::user(),
+                            $notifyUser,
+                            $data['info_comment'] ?? ''
+                        ));
+                }
 
                 Notification::make()
                     ->title('Information Provided')

@@ -25,6 +25,9 @@ enum TaskStatusEnum: int
     case INFOREQUESTED = 16;
 
     case INFOPROVIDED = 17;
+    case CompletedOntime = 18;
+
+
 
     public function getStringValue(): string
     {
@@ -47,6 +50,7 @@ enum TaskStatusEnum: int
             self::UPDATE_RENEWAL => 'update_renewal',
             self::INFOREQUESTED => 'info_requested',
             self::INFOPROVIDED => 'info_provided',
+            self::CompletedOntime => 'completed_on_time',
         };
     }
 
@@ -71,6 +75,7 @@ enum TaskStatusEnum: int
             self::UPDATE_RENEWAL => 'Update Renewal',
             self::INFOREQUESTED => 'Info Requested',
             self::INFOPROVIDED => 'Info Provided',
+            self::CompletedOntime => 'Completed On Time',
         };
     }
 
@@ -110,6 +115,7 @@ enum TaskStatusEnum: int
             self::UPDATE_RENEWAL->value => 'Update Renewal',
             self::INFOREQUESTED->value => 'Info Requested',
             self::INFOPROVIDED->value => 'Info Provided',
+            self::CompletedOntime->value => 'Completed On Time',
         ];
     }
 
@@ -143,6 +149,7 @@ enum TaskStatusEnum: int
             self::UPDATE_RENEWAL->name => 'Update Renewal',
             self::INFOREQUESTED->name => 'Info Requested',
             self::INFOPROVIDED->name => 'Info Provided',
+            self::CompletedOntime->name => 'Completed On Time',
         ];
     }
 
@@ -159,14 +166,14 @@ enum TaskStatusEnum: int
                 self::InProgress->value => self::InProgress->getLabel(),        // ✅ Use ->value for integer
                 self::OnHold->value => self::OnHold->getLabel(),                // ✅ Use ->value for integer
                 self::Rejected->value => self::Rejected->getLabel(),
-                self::UPDATE_RENEWAL->value =>self::UPDATE_RENEWAL->getLabel(), // ✅ Use ->value for integer
-                self::INFOREQUESTED->value =>self::INFOREQUESTED->getLabel(), // ✅ Use ->value for integer
+                self::UPDATE_RENEWAL->value => self::UPDATE_RENEWAL->getLabel(), // ✅ Use ->value for integer
+                self::INFOREQUESTED->value => self::INFOREQUESTED->getLabel(), // ✅ Use ->value for integer
             ],
             'Employee' => [
                 self::InProgress->value => self::InProgress->getLabel(),        // ✅ Use ->value for integer
                 self::OnHold->value => self::OnHold->getLabel(),                // ✅ Use ->value for integer
                 self::Completed->value => self::Completed->getLabel(),
-               // self::INFOPROVIDED->value => self::INFOPROVIDED->getLabel()    // ✅ Use ->value for integer
+                // self::INFOPROVIDED->value => self::INFOPROVIDED->getLabel()    // ✅ Use ->value for integer
             ],
             default => []
         };

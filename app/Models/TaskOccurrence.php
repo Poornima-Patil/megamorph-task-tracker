@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use App\Enums\TaskStatusEnum;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\Mail;
+use App\Mail\TaskAssignedNotification;
 
 
 class TaskOccurrence extends Model
@@ -60,5 +62,12 @@ class TaskOccurrence extends Model
     public function factory(): BelongsTo
     {
         return $this->belongsTo(Factory::class);
+    }
+    public function sendTaskAssignedNotification()
+    {
+        if ($this->assigned_to && $this->assignee) {
+            Mail::to($this->assignee->email)
+                ->send(new TaskAssignedNotification($this, $this->assignee));
+        }
     }
 }
