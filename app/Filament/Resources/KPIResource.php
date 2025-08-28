@@ -58,11 +58,16 @@ class KPIResource extends Resource
     {
         return $table
             ->columns([
-                Tables\Columns\TextColumn::make('name'),
-                Tables\Columns\TextColumn::make('department.name'),
-                Tables\Columns\TextColumn::make('designation.name')->label('Designation'),
-                Tables\Columns\TextColumn::make('weightage')->label('Weightage (%)'),
+                Tables\Columns\TextColumn::make('name')
+                ->searchable(),
+                Tables\Columns\TextColumn::make('department.name')
+                ->searchable(),
+                Tables\Columns\TextColumn::make('designation.name')->label('Designation')
+                ->searchable(),
+                Tables\Columns\TextColumn::make('weightage')->label('Weightage (%)')
+                ->sortable(),
             ])
+            ->defaultGroup('department.name')
             ->actions([
                 Actions\ActionGroup::make([
                     Tables\Actions\EditAction::make(),

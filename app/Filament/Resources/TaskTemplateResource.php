@@ -77,7 +77,8 @@ class TaskTemplateResource extends Resource
                         return $html;
                     })
                     ->html(),
-                TextColumn::make('department.name')->label('Department'),
+                TextColumn::make('department.name')->label('Department')
+                ->searchable(),
                 TextColumn::make('start_date')
                     ->label('Start Date')
                     ->date(),

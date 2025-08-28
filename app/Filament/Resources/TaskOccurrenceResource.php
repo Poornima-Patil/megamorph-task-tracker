@@ -150,7 +150,8 @@ class TaskOccurrenceResource extends Resource
                         return $html;
                     })
                     ->html(),
-                TextColumn::make('assignee.first_name')->label('Assigned To')->sortable(),
+                TextColumn::make('assignee.first_name')->label('Assigned To')->sortable()
+                ->searchable(),
                 TextColumn::make('due_date')->label('Due Date')->date(),
                 TextColumn::make('completed_at')
                     ->label('Completed At')
@@ -182,6 +183,8 @@ class TaskOccurrenceResource extends Resource
                 //->visible(fn($record) => $record->taskTemplate?->approval_required ?? false),
                 TextColumn::make('expiry_date')
                     ->label('Expiry Date')
+                    ->sortable()
+                    ->searchable()
                     ->date()
                     ->visible(function ($record) {
                         return $record && $record->taskTemplate?->is_renewal === true;
