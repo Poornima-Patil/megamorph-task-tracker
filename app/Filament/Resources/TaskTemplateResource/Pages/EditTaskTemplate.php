@@ -19,6 +19,11 @@ class EditTaskTemplate extends EditRecord
 
     protected function mutateFormDataBeforeSave(array $data): array
     {
+        if (!array_key_exists('is_renewal', $data)) {
+            $data['is_renewal'] = false;
+        }
+
+
         if (
             $data['is_renewal'] &&
             !empty($data['expiry_date']) &&

@@ -51,7 +51,7 @@ class CreateTaskTemplate extends CreateRecord
             'email' => $creator->email ?? 'No email',
         ]);
 
-        if ($creator && $creator->hasRole('Super Admin')) {
+        if ($creator && $creator->hasRole('Super Admin') || $data['is_one_time'] === true) {
             $data['status'] = TaskTemplateStatusEnum::Approved;
         } else {
             $data['status'] = TaskTemplateStatusEnum::Pending_Approval;
