@@ -74,6 +74,7 @@ class GenerateTaskOccurrences extends Command
                         'status' => TaskStatusEnum::Pending->value,
                         'factory_id' => $template->factory_id,
                         'priority_id' => $template->priority_id,
+                        'paused_by'    => null,
                     ]);
 
                     $task->load('assignee', 'taskTemplate');
@@ -147,6 +148,7 @@ class GenerateTaskOccurrences extends Command
                             'status' => TaskStatusEnum::Pending->value,
                             'factory_id' => $template->factory_id,
                             'priority_id' => $template->priority_id,
+                            'paused_by'    => null,
 
                         ]);
 
@@ -212,6 +214,7 @@ class GenerateTaskOccurrences extends Command
                         'status' => TaskStatusEnum::Pending->value,
                         'factory_id' => $template->factory_id,
                         'priority_id' => $template->priority_id,
+                        'paused_by'    => null,
                     ]);
 
                     $task->load('assignee', 'taskTemplate');
