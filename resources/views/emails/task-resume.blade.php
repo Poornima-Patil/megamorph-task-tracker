@@ -162,7 +162,7 @@ body {
 
             <hr style="border: none; border-top: 1px solid #eee; margin: 30px 0;">
 
-          
+
 
         <div class="footer">
             <p>📧 This is an automated notification from {{ config('app.name') }}</p>

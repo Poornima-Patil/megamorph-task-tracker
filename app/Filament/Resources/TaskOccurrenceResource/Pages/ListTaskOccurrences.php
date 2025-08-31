@@ -26,16 +26,18 @@ class ListTaskOccurrences extends ListRecords
     {
         $user = Auth::user();
 
-        // Super Admin sees all tasks across all factories
+        // Super Admin sees all tasks in their factory (if they have a factory_id)
         if ($user->hasRole('Super Admin')) {
-            return $query;
+            if ($user->factory_id) {
+                return $query->where('factory_id', $user->factory_id);
+            }
+            return $query; // No factory restriction if no factory_id
         }
 
         // Apply factory filtering for non-Super Admin users
         $query->where('factory_id', $user->factory_id);
 
         // Manager sees all task occurrences in their department within their factory
-        // Manager sees all task occurrences in their department
         if ($user->hasRole('Manager')) {
             $userDepartmentIds = $user->departments->pluck('id');
 
@@ -56,9 +58,9 @@ class ListTaskOccurrences extends ListRecords
         return $query->whereNull('id');
     }
 
-    public static function getEloquentQuery(): Builder
+    public function getTableQuery(): Builder
     {
-        $query = parent::getEloquentQuery()->with('taskTemplate')
+        $query = parent::getTableQuery()->with('taskTemplate')
             ->withoutGlobalScopes([
                 SoftDeletingScope::class,
             ]);
@@ -68,10 +70,8 @@ class ListTaskOccurrences extends ListRecords
 
     public function getTabs(): array
     {
-        // Apply the same filtering logic as getEloquentQuery
-        $baseQuery = static::applyRoleBasedFiltering(
-            TaskOccurrence::query()->with('taskTemplate')
-        );
+        // Use the same base query as getTableQuery to ensure consistency
+        $baseQuery = $this->getTableQuery();
 
         $tabs = [
             'all' => Tab::make('All Tasks')
@@ -167,7 +167,9 @@ class ListTaskOccurrences extends ListRecords
 
             if ($count > 0) { // Only show tabs with records
                 $tabs[strtolower(str_replace(' ', '_', $config['label']))] = Tab::make($config['label'])
-                    ->modifyQueryUsing(fn(Builder $query) => $query->where('status', $statusValue))
+                    ->modifyQueryUsing(function (Builder $query) use ($statusValue) {
+                        return $query->where('status', $statusValue);
+                    })
                     ->badge($count)
                     ->badgeColor($config['color']);
             }
