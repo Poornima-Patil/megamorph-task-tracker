@@ -36,10 +36,7 @@
             </div>
             
             <p class="overdue">This task requires immediate attention. Please complete it as soon as possible.</p>
-            
-            <a href="{{ config('app.url') }}/admin/task-occurrences/{{ $taskOccurrence->id }}/edit" class="btn">
-                Complete Task Now
-            </a>
+          
         </div>
         
         <div class="footer">

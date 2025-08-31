@@ -35,10 +35,15 @@ class ListTaskOccurrences extends ListRecords
         $query->where('factory_id', $user->factory_id);
 
         // Manager sees all task occurrences in their department within their factory
+        // Manager sees all task occurrences in their department
         if ($user->hasRole('Manager')) {
-            return $query->whereHas('taskTemplate', function ($q) use ($user) {
-                $q->where('department_id', $user->department_id)
-                    ->where('factory_id', $user->factory_id);
+            $userDepartmentIds = $user->departments->pluck('id');
+
+            return $query->whereHas('taskTemplate', function ($q) use ($userDepartmentIds, $user) {
+                $q->where(function ($subQuery) use ($userDepartmentIds, $user) {
+                    $subQuery->whereIn('department_id', $userDepartmentIds)
+                        ->orWhere('created_by', $user->id);
+                });
             });
         }
 
@@ -118,8 +123,8 @@ class ListTaskOccurrences extends ListRecords
                 'label' => 'Cancelled',
                 'color' => 'danger',
             ],
-            TaskStatusEnum::OnHold->value => [
-                'label' => 'On Hold',
+            TaskStatusEnum::Pause->value => [
+                'label' => 'Pause',
                 'color' => 'secondary',
             ],
             TaskStatusEnum::INFOREQUESTED->value => [

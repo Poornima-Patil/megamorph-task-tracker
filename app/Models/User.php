@@ -24,10 +24,8 @@ class User extends Authenticatable implements FilamentUser, HasName, HasTenants
         'last_name',
         'email',
         'contact_number',
-        'department_id',
         'password',
         'is_approver', // New field to indicate if the user can approve tasks
-        'designation_id',
         'factory_id',
     ];
 
@@ -35,15 +33,16 @@ class User extends Authenticatable implements FilamentUser, HasName, HasTenants
         'email_verified_at' => 'datetime',
     ];
 
-    public function designation()
+    public function designations()
     {
-        return $this->belongsTo(\App\Models\Designation::class);
+        return $this->belongsToMany(\App\Models\Designation::class);
     }
 
-    public function department()
+    public function departments()
     {
-        return $this->belongsTo(Department::class);
+        return $this->belongsToMany(Department::class);
     }
+
 
     public function getNameAttribute()
     {

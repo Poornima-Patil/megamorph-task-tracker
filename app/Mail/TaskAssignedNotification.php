@@ -16,14 +16,18 @@ class TaskAssignedNotification extends Mailable
 
     public $taskOccurrence;
     public $assignedUser;
+    public $pauseMessage;
+    public $pausedUser;
 
     /**
      * Create a new message instance.
      */
-    public function __construct(TaskOccurrence $taskOccurrence, User $assignedUser)
+    public function __construct(TaskOccurrence $taskOccurrence, User $assignedUser,string $pauseMessage = '')
     {
         $this->taskOccurrence = $taskOccurrence;
         $this->assignedUser = $assignedUser;
+        $this->pausedUser = $pausedUser;
+        $this->pauseMessage = $pauseMessage;
     }
 
     /**
@@ -32,7 +36,7 @@ class TaskAssignedNotification extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'New Task Assigned: ' . $this->taskOccurrence->taskTemplate->name,
+            subject: 'Task Paused: ' . $this->taskOccurrence->taskTemplate->name,
         );
     }
 
@@ -42,12 +46,14 @@ class TaskAssignedNotification extends Mailable
     public function content(): Content
     {
         return new Content(
-            view: 'emails.task-assigned',
+            view: 'emails.task-paused',
             with: [
                 'taskOccurrence' => $this->taskOccurrence,
                 'assignedUser' => $this->assignedUser,
                 'task' => $this->taskOccurrence->taskTemplate,
                 'dueDate' => $this->taskOccurrence->due_date,
+                'pausedUser' => $this->pausedUser,
+                'pauseMessage' => $this->pauseMessage,
             ]
         );
     }

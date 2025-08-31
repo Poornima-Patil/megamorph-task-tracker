@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources;
 
+use App\Enums\TaskStatusEnum;
+use App\Filament\Resources\TaskOccurrenceResource\Actions\PauseAction;
 use App\Filament\Resources\TaskOccurrenceResource\Actions\ProvideInfoAction;
 use App\Filament\Resources\TaskOccurrenceResource\Pages;
 use App\Filament\Resources\TaskOccurrenceResource\Actions\ApprovalActions; // ✅ Import the actions
@@ -17,11 +19,11 @@ use Filament\Tables\Columns\{TextColumn, BadgeColumn};
 use Filament\Forms\Components\{Textarea, DatePicker, Select, FileUpload};
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
-use App\Enums\TaskStatusEnum;
-use App\Enums\TaskStatusLogStatusEnum;
 use App\Filament\Resources\TaskOccurrenceResource\Actions\RequestInfoAction; // ✅ Import the actions
 use App\Mail\TaskAssignedNotification;
 use Illuminate\Support\Facades\Mail;
+use Filament\Forms\Components\SpatieMediaLibraryFileUpload;
+use Illuminate\Database\Eloquent\Model;
 
 class TaskOccurrenceResource extends Resource
 {
@@ -48,39 +50,54 @@ class TaskOccurrenceResource extends Resource
                 ->required(),
             Select::make('assigned_to')
                 ->label('Assigned To')
-                ->options(function () {
+                ->options(function ($get) {
                     $user = auth()->user();
+                    $taskTemplateId = $get('task_template_id');
 
-                    if ($user->hasRole('Super Admin') || $user->hasRole('Manager')) {
-                        return \App\Models\User::where('department_id', $user->department_id)
-                            ->where('factory_id', $user->factory_id)
-                            ->pluck('first_name', 'id');
+                    if (!$taskTemplateId || !$user->hasAnyRole(['Super Admin', 'Manager'])) {
+                        return [];
                     }
+
+                    // Get the task template's department
+                    $taskTemplate = \App\Models\TaskTemplate::find($taskTemplateId);
+                    if (!$taskTemplate || !$taskTemplate->department_id) {
+                        return [];
+                    }
+
+                    // For Super Admin, show all users in the task template's department
+                    if ($user->hasRole('Super Admin') || $user->hasRole('Manager')) {
+                        return \App\Models\User::whereHas('departments', function ($query) use ($taskTemplate) {
+                            $query->where('department_id', $taskTemplate->department_id);
+                        })
+                            ->where('factory_id', $user->factory_id)
+                            ->get()
+                            ->mapWithKeys(function ($user) {
+                                return [$user->id => $user->first_name . ' ' . $user->last_name];
+                            })
+                            ->toArray();
+                    }
+
 
                     return [];
                 })
                 ->searchable()
                 ->preload()
                 ->required()
+                ->reactive()
                 ->disabled(fn() => !auth()->user()->hasAnyRole(['Super Admin', 'Manager']))
+                ->getOptionLabelUsing(fn ($value): ?string => \App\Models\User::find($value)?->first_name . ' ' . \App\Models\User::find($value)?->last_name)
                 ->afterStateUpdated(function ($state, $old, $record) {
-                    // Only send notification if:
-                    // 1. The record exists (not creating new)
-                    // 2. The assigned_to value actually changed
-                    // 3. There's a new assignee
                     if ($record && $state !== $old && $state) {
                         $newAssignee = \App\Models\User::find($state);
 
                         if ($newAssignee) {
-                            // Load the task template relationship
                             $record->load('taskTemplate');
-
-                            // Send notification
                             Mail::to($newAssignee->email)
                                 ->send(new TaskAssignedNotification($record, $newAssignee));
                         }
                     }
                 }),
+
             DatePicker::make('due_date')
                 ->label('Due Date')
                 ->disabled()
@@ -102,17 +119,27 @@ class TaskOccurrenceResource extends Resource
                 ->label('Remarks')
                 ->rows(3),
 
-            FileUpload::make('proof')
+
+            SpatieMediaLibraryFileUpload::make('task_proofs')
                 ->label('Upload Document')
-                ->disk('public')
-                ->directory('task-proofs')
-                ->preserveFilenames()
-                ->visibility('private')
-                ->enableDownload()
-                ->enableOpen()
-                ->maxSize(5120)
-                ->multiple(false),
-            Forms\Components\TextInput::make('factory_id')->default(fn() => auth()->user()->factory_id)->hidden()->disabled(),
+                ->collection('task-proofs')
+                ->multiple()
+                ->helperText(function ($get) {
+                    $taskTemplateId = $get('task_template_id');
+                    if ($taskTemplateId) {
+                        $taskTemplate = \App\Models\TaskTemplate::find($taskTemplateId);
+                        return $taskTemplate?->required_documents ?? 'No document requirements specified';
+                    }
+                    return 'Select a task to see document requirements';
+                }),
+
+            Select::make('priority_id')
+                ->label('Priority')
+                ->relationship('priority', 'name')
+                ->required()
+                ->disabled(fn() => !auth()->user()->hasAnyRole(['Super Admin', 'Manager'])),
+
+        Forms\Components\TextInput::make('factory_id')->default(fn() => auth()->user()->factory_id)->hidden()->disabled(),
         ]);
     }
 
@@ -164,7 +191,7 @@ class TaskOccurrenceResource extends Resource
                         'gray' => TaskStatusEnum::Pending->value,
                         'primary' => TaskStatusEnum::Assigned->value,
                         'info' => TaskStatusEnum::NotStarted->value,
-                        'warning' => [TaskStatusEnum::Delayed->value, TaskStatusEnum::OnHold->value, TaskStatusEnum::ApprovalPending->value],
+                        'warning' => [TaskStatusEnum::Delayed->value, TaskStatusEnum::Pause->value, TaskStatusEnum::ApprovalPending->value],
                         'success' => [TaskStatusEnum::Completed->value, TaskStatusEnum::Approved->value, TaskStatusEnum::Finished->value],
                         'danger' => [TaskStatusEnum::Missed->value, TaskStatusEnum::Cancelled->value, TaskStatusEnum::Rejected->value],
                         'secondary' => [TaskStatusEnum::Reassigned->value, TaskStatusEnum::InProgress->value],
@@ -190,12 +217,117 @@ class TaskOccurrenceResource extends Resource
                         return $record && $record->taskTemplate?->is_renewal === true;
                     }),
 
+
+                TextColumn::make('uploaded_documents')
+                    ->label('Documents')
+                    ->getStateUsing(function ($record) {
+                        $media = $record->getMedia('task-proofs');
+
+                        if ($media->isEmpty()) {
+                            return 'No documents';
+                        }
+
+                        $documents = $media->map(function ($mediaItem) {
+                            $name = $mediaItem->name ?: pathinfo($mediaItem->file_name, PATHINFO_FILENAME);
+                            $url = $mediaItem->getUrl();
+                            return '<a href="' . $url . '" target="_blank" class="text-blue-600 hover:text-blue-800 underline decoration-blue-600 hover:decoration-blue-800 transition-colors duration-200">' . e($name) . '</a>';
+                        })->implode('<br>');
+
+                        return $documents;
+                    })
+                    ->html()
+                    ->searchable(false)
+                    ->sortable(false)
+                    ->wrap(),
+                TextColumn::make('priority.name')
+            ])
+            ->filters([
+                Tables\Filters\SelectFilter::make('status')
+                    ->options(
+                        collect(TaskStatusEnum::cases())
+                            ->mapWithKeys(fn ($status) => [
+                                $status->value => $status->getlabel(),
+                            ])
+                            ->toArray()
+                    )
+                    ->label('Status'),
+                Tables\Filters\SelectFilter::make('priority.name')
+                    ->label('Priority')
+                    ->relationship('priority', 'name'),
+                Tables\Filters\SelectFilter::make('assigned_to')
+                    ->options(
+                        \App\Models\User::where('factory_id', auth()->user()->factory_id)
+                            ->get()
+                            ->mapWithKeys(function ($user) {
+                                return [$user->id => $user->first_name . ' ' . $user->last_name];
+                            })
+                            ->toArray()
+                    )
+                    ->label('Assigned To')
+                    ->searchable(),
+
+
+                Tables\Filters\Filter::make('due_date')
+                    ->label('Due Date')
+                    ->form([
+                        Forms\Components\Select::make('preset')
+                            ->label('Quick Options')
+                            ->options([
+                                'today' => 'Due Today',
+                                'this_week' => 'Due This Week',
+                                'next_week' => 'Due Next Week',
+                                'overdue' => 'Overdue',
+                            ])
+                            ->placeholder('Select a preset'),
+
+                        Forms\Components\DatePicker::make('custom_date')
+                            ->label('Custom Due Date')
+                            ->placeholder('Pick a date'),
+                    ])
+                    ->query(function (Builder $query, array $data) {
+                        if ($data['preset'] === 'today') {
+                            $query->whereDate('due_date', now());
+                        } elseif ($data['preset'] === 'this_week') {
+                            $query->whereBetween('due_date', [now()->startOfWeek(), now()->endOfWeek()]);
+                        } elseif ($data['preset'] === 'next_week') {
+                            $query->whereBetween('due_date', [now()->addWeek()->startOfWeek(), now()->addWeek()->endOfWeek()]);
+                        } elseif ($data['preset'] === 'overdue') {
+                            $query->whereDate('due_date', '<', now())->whereNull('completed_at');
+                        }
+
+                        if ($data['custom_date']) {
+                            $query->whereDate('due_date', $data['custom_date']);
+                        }
+                    })
+                    ->indicateUsing(function (array $data): ?string {
+                        if ($data['preset'] === 'today') {
+                            return 'Due Today';
+                        }
+                        if ($data['preset'] === 'this_week') {
+                            return 'Due This Week';
+                        }
+                        if ($data['preset'] === 'next_week') {
+                            return 'Due Next Week';
+                        }
+                        if ($data['preset'] === 'overdue') {
+                            return 'Overdue';
+                        }
+                        if ($data['custom_date']) {
+                            return 'Due on ' . \Carbon\Carbon::parse($data['custom_date'])->format('d M Y');
+                        }
+                        return null;
+                    })
+
+
+
+
             ])
             ->actions([
                 Tables\Actions\ActionGroup::make([
                     Tables\Actions\ViewAction::make()
                         ->color('info'),
-                    Tables\Actions\EditAction::make(),
+                    Tables\Actions\EditAction::make()
+                    ->disabled(fn ($record) => $record->status === TaskStatusEnum::Pause),
                     SetNextRenewalDateAction::make(),
 
                     // Approval workflow actions
@@ -203,6 +335,10 @@ class TaskOccurrenceResource extends Resource
                     RequestInfoAction::request_info(),
                     ProvideInfoAction::provide_info(),
                     ApprovalActions::reject(),
+                    ApprovalActions::rejectTask(),
+                    PauseAction::pause(),// Add this line
+                    PauseAction::resume(),
+
                 ])
                     ->label('Actions')
                     ->icon('heroicon-m-ellipsis-vertical'),
@@ -222,6 +358,7 @@ class TaskOccurrenceResource extends Resource
         return [
             'index' => Pages\ListTaskOccurrences::route('/'),
             'edit' => Pages\EditTaskOccurrence::route('/{record}/edit'),
+            'view' => Pages\ViewTaskOccurrence::route('/{record}/view'),
         ];
     }
 
@@ -230,11 +367,10 @@ class TaskOccurrenceResource extends Resource
         $user = Auth::user();
 
 
-        $query = parent::getEloquentQuery()->with('taskTemplate')
+        $query = parent::getEloquentQuery()->with(['taskTemplate', 'assignee', 'media'])
             ->withoutGlobalScopes([
                 SoftDeletingScope::class,
             ]);
-
 
 
         // Super Admin sees all
@@ -247,8 +383,13 @@ class TaskOccurrenceResource extends Resource
 
         // Manager sees all task occurrences in their department
         if ($user->hasRole('Manager')) {
-            return $query->whereHas('taskTemplate', function ($q) use ($user) {
-                $q->where('department_id', $user->department_id);
+            $userDepartmentIds = $user->departments->pluck('id');
+
+            return $query->whereHas('taskTemplate', function ($q) use ($userDepartmentIds, $user) {
+                $q->where(function ($subQuery) use ($userDepartmentIds, $user) {
+                    $subQuery->whereIn('department_id', $userDepartmentIds)
+                        ->orWhere('created_by', $user->id);
+                });
             });
         }
 
@@ -259,5 +400,15 @@ class TaskOccurrenceResource extends Resource
 
         // Default: restrict everything
         return $query->whereNull('id');
+    }
+
+    public static function getRecordUrl(string $panel, Model $record, string $page): ?string
+    {
+        // Redirect to view page when task is paused (instead of edit)
+        if ($record->status === TaskStatusEnum::Pause && $page === 'edit') {
+            return static::getUrl('view', ['record' => $record], $panel);
+        }
+
+        return parent::getRecordUrl($panel, $record, $page);
     }
 }

@@ -36,9 +36,7 @@
             
             <p>Please make sure to complete this task before the due date.</p>
             
-            <a href="{{ config('app.url') }}/admin/task-occurrences/{{ $taskOccurrence->id }}/edit" class="btn">
-                View Task Details
-            </a>
+          
         </div>
         
         <div class="footer">

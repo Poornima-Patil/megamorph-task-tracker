@@ -1,0 +1,24 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::table('task_templates', function (Blueprint $table) {
+            $table->foreignId('priority_id')->nullable()->constrained('priorities')->nullOnDelete()->after('factory_id');
+            $table->text('required_documents')->nullable()->after('priority_id');
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::table('task_templates', function (Blueprint $table) {
+            $table->dropForeign(['priority_id']);
+            $table->dropColumn(['priority_id', 'required_documents']);
+        });
+    }
+};

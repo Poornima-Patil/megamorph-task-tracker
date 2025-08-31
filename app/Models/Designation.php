@@ -25,4 +25,8 @@ class Designation extends Model
     {
         return $this->belongsTo(Factory::class);
     }
+    public function users()
+    {
+        return $this->hasMany(User::class);
+    }
 }

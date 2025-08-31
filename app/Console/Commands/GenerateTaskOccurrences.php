@@ -9,7 +9,6 @@ use Carbon\Carbon;
 use Illuminate\Support\Facades\Log;
 use App\Models\TaskStatusLog;
 use App\Enums\TaskStatusEnum;
-use App\Enums\TaskTemplateStatusEnum;
 
 class GenerateTaskOccurrences extends Command
 {
@@ -26,7 +25,7 @@ class GenerateTaskOccurrences extends Command
         $this->info("🚀 Generating task occurrences for the next {$daysAhead} days...");
         $templates = TaskTemplate::with(['department.hodUser'])
             ->where('active', true)
-            ->where('status', TaskTemplateStatusEnum::Approved->value)
+            ->where('status', TaskStatusEnum::Approved->value)
             ->whereNotNull('start_date')
             ->whereNotNull('repeat_date')
             ->where('is_template', false)
@@ -74,6 +73,7 @@ class GenerateTaskOccurrences extends Command
                         'due_date' => $dueDate,
                         'status' => TaskStatusEnum::Pending->value,
                         'factory_id' => $template->factory_id,
+                        'priority_id' => $template->priority_id,
                     ]);
 
                     $task->load('assignee', 'taskTemplate');
@@ -146,6 +146,8 @@ class GenerateTaskOccurrences extends Command
                             'expiry_date' => $template->expiry_date,
                             'status' => TaskStatusEnum::Pending->value,
                             'factory_id' => $template->factory_id,
+                            'priority_id' => $template->priority_id,
+
                         ]);
 
                         $task->load('assignee', 'taskTemplate');
@@ -209,6 +211,7 @@ class GenerateTaskOccurrences extends Command
                         'due_date' => $targetDate,
                         'status' => TaskStatusEnum::Pending->value,
                         'factory_id' => $template->factory_id,
+                        'priority_id' => $template->priority_id,
                     ]);
 
                     $task->load('assignee', 'taskTemplate');

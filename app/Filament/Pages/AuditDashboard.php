@@ -32,9 +32,9 @@ class AuditDashboard extends Page implements Forms\Contracts\HasForms
 
         $currentUser = Auth::user();
 
-        // Auto-select department for Manager and Employee roles
-        if (($currentUser->hasRole('Manager') || $currentUser->hasRole('Employee')) && $currentUser->department_id) {
-            $this->selected_department_id = $currentUser->department_id;
+        // Auto-select first department for Manager and Employee roles
+        if (($currentUser->hasRole('Manager') || $currentUser->hasRole('Employee')) && $currentUser->departments->isNotEmpty()) {
+            $this->selected_department_id = $currentUser->departments->first()->id;
         }
 
         $this->loadDepartmentData();
@@ -58,17 +58,18 @@ class AuditDashboard extends Page implements Forms\Contracts\HasForms
                                 ->options(function () use ($currentUser, $isSuperAdmin) {
                                     $query = Department::where('factory_id', $currentUser->factory_id);
 
-                                    // If Manager or Employee, only show their department
-                                    if (!$isSuperAdmin && $currentUser->department_id) {
-                                        $query->where('id', $currentUser->department_id);
+                                    // If not Super Admin, only show user's departments
+                                    if (!$isSuperAdmin && $currentUser->departments->isNotEmpty()) {
+                                        $departmentIds = $currentUser->departments->pluck('id');
+                                        $query->whereIn('id', $departmentIds);
                                     }
 
                                     return $query->pluck('name', 'id');
                                 })
-                                ->placeholder($isSuperAdmin ? 'Select a department...' : 'Your Department')
+                                ->placeholder($isSuperAdmin ? 'Select a department...' : 'Select from your departments')
                                 ->reactive()
                                 ->afterStateUpdated(fn($state) => $this->loadDepartmentData())
-                                ->disabled(($isManager || $isEmployee) && $currentUser->department_id) // Disable for managers and employees
+                                ->disabled(false) // Allow selection for managers with multiple departments
                                 ->required(),
 
                             Forms\Components\DatePicker::make('selected_month')
@@ -109,6 +110,12 @@ class AuditDashboard extends Page implements Forms\Contracts\HasForms
         $currentUser = Auth::user();
         $isEmployee = $currentUser->hasRole('Employee');
 
+        // Validate that the user has access to this department
+        if (!$currentUser->hasRole('Super Admin') && !$currentUser->departments->contains('id', $this->selected_department_id)) {
+            $this->department_summary = [];
+            return;
+        }
+
         // Get department info
         $department = Department::find($this->selected_department_id);
         if (!$department) {
@@ -121,13 +128,15 @@ class AuditDashboard extends Page implements Forms\Contracts\HasForms
             // Employee can only see their own data
             $departmentUsers = User::where('id', $currentUser->id)
                 ->where('factory_id', $factoryId)
-                ->with('designation')
+                ->with('designations') // Changed from 'designation' to 'designations'
                 ->get();
         } else {
-            // Manager, Auditor, Super Admin can see all department users
-            $departmentUsers = User::where('department_id', $this->selected_department_id)
+            // Manager, Auditor, Super Admin can see all users in the selected department
+            $departmentUsers = User::whereHas('departments', function ($query) {
+                $query->where('department_id', $this->selected_department_id);
+            })
                 ->where('factory_id', $factoryId)
-                ->with('designation')
+                ->with('designations') // Changed from 'designation' to 'designations'
                 ->get();
         }
 
@@ -139,8 +148,10 @@ class AuditDashboard extends Page implements Forms\Contracts\HasForms
                     $query->where('id', $currentUser->id)
                         ->where('factory_id', $factoryId);
                 } else {
-                    // Others can see all department ratings
-                    $query->where('department_id', $this->selected_department_id)
+                    // Others can see all ratings for users in the selected department
+                    $query->whereHas('departments', function ($deptQuery) {
+                        $deptQuery->where('department_id', $this->selected_department_id);
+                    })
                         ->where('factory_id', $factoryId);
                 }
             })
@@ -150,11 +161,15 @@ class AuditDashboard extends Page implements Forms\Contracts\HasForms
 
         // Get KPIs based on role
         if ($isEmployee) {
-            // Employee sees only KPIs for their designation
-            $designationIds = collect([$currentUser->designation_id])->filter();
+            // Employee sees only KPIs for their designations
+            $designationIds = $currentUser->designations->pluck('id');
         } else {
-            // Others see all department KPIs
-            $designationIds = $departmentUsers->pluck('designation_id')->unique()->filter();
+            // Others see all department KPIs based on users' designations
+            $designationIds = collect();
+            foreach ($departmentUsers as $user) {
+                $designationIds = $designationIds->merge($user->designations->pluck('id'));
+            }
+            $designationIds = $designationIds->unique()->filter();
         }
 
         $departmentKPIs = KPI::whereIn('designation_id', $designationIds)
@@ -175,7 +190,7 @@ class AuditDashboard extends Page implements Forms\Contracts\HasForms
 
             return [
                 'kpi_name' => $kpi->name,
-                'designation' => $kpi->designation->name ?? 'Unknown',
+                'designation' => $kpi->designation ? $kpi->designation->name : 'Unknown',
                 'weightage' => $kpi->weightage,
                 'avg_rating' => $avgRating,
                 'rated_count' => $ratedCount,
@@ -210,9 +225,12 @@ class AuditDashboard extends Page implements Forms\Contracts\HasForms
                 $userScore = $totalWeightage > 0 ? round(($totalWeightedScore / $totalWeightage) * 100, 2) : 0;
             }
 
+            // Get user's primary designation or first designation
+            $primaryDesignation = $user->designations->first();
+
             return [
                 'name' => $user->first_name . ' ' . $user->last_name,
-                'designation' => $user->designation->name ?? 'Unknown',
+                'designation' => $primaryDesignation ? $primaryDesignation->name : 'Unknown',
                 'score' => $userScore,
                 'kpi_count' => $userRatings->count(),
             ];

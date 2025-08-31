@@ -5,7 +5,7 @@ namespace App\Filament\Resources\TaskTemplateResource\Pages;
 use App\Filament\Resources\TaskTemplateResource;
 use Filament\Actions;
 use Filament\Resources\Pages\CreateRecord;
-use App\Enums\TaskTemplateStatusEnum;
+use App\Enums\TaskStatusEnum;
 use Illuminate\Support\Facades\Log as FacadesLog;
 use Illumintate\Support\Facades\Log;
 
@@ -52,15 +52,14 @@ class CreateTaskTemplate extends CreateRecord
         ]);
 
         if ($creator && $creator->hasRole('Super Admin') || $data['is_one_time'] === true) {
-            $data['status'] = TaskTemplateStatusEnum::Approved;
+            $data['status'] = TaskStatusEnum::Approved;
         } else {
-            $data['status'] = TaskTemplateStatusEnum::Pending_Approval;
+            $data['status'] = TaskStatusEnum::ApprovalPending;
         }
 
         if (!array_key_exists('is_renewal', $data)) {
             $data['is_renewal'] = false;
         }
-
 
         if (
             $data['is_renewal'] &&

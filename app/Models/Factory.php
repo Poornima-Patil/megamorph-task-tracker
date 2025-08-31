@@ -61,5 +61,9 @@ class Factory extends Model
     {
         return $this->hasMany(TaskStatusLog::class);
     }
+    public function priorities(): HasMany
+    {
+        return $this->hasMany(Priority::class);
+    }
 
 }

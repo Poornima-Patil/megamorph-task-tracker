@@ -9,11 +9,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\Mail;
 use App\Mail\TaskAssignedNotification;
+use Spatie\MediaLibrary\HasMedia;
+use Spatie\MediaLibrary\InteractsWithMedia;
 
 
-class TaskOccurrence extends Model
+class TaskOccurrence extends Model implements HasMedia
 {
-    use HasFactory, SoftDeletes;
+    use HasFactory, SoftDeletes, InteractsWithMedia;
 
     protected $fillable = [
         'task_template_id',
@@ -23,7 +25,9 @@ class TaskOccurrence extends Model
         'status',
         'remarks',
         'expiry_date', //
-        'factory_id'
+        'factory_id',
+        'priority_id',
+        'paused_by', // User who paused the task
     ];
 
     protected $casts = [
@@ -69,5 +73,9 @@ class TaskOccurrence extends Model
             Mail::to($this->assignee->email)
                 ->send(new TaskAssignedNotification($this, $this->assignee));
         }
+    }
+    public function priority(): BelongsTo
+    {
+        return $this->belongsTo(Priority::class);
     }
 }

@@ -346,29 +346,27 @@ class AuditUserRatings extends Page implements Forms\Contracts\HasForms
             ->columns(1);
     }
 
-    public function getUsersForDesignation($designationId)
-    {
-        if (!$this->department_id || !$designationId) {
-            return [];
-        }
-
-        return User::where('designation_id', $designationId)
-            ->where('department_id', $this->department_id)
-            ->where('factory_id', Auth::user()->factory_id)
-            ->orderBy('first_name')
-            ->get()
-            ->mapWithKeys(function ($user) {
-                return [$user->id => $user->first_name . ' ' . $user->last_name . ' (' . $user->email . ')'];
-            })
-            ->toArray();
-    }
-
     public function loadRatings($departmentId)
     {
         $this->department_id = $departmentId;
         $factoryId = Auth::user()->factory_id;
 
-        $designations = Designation::where('department_id', $departmentId)
+        // Get users who belong to the selected department
+        $usersInDepartment = User::whereHas('departments', function ($query) use ($departmentId) {
+                $query->where('departments.id', $departmentId);
+            })
+            ->where('factory_id', $factoryId)
+            ->get();
+
+        // Get all designation IDs that these users have
+        $designationIds = collect();
+        foreach ($usersInDepartment as $user) {
+            $designationIds = $designationIds->merge($user->designations->pluck('id'));
+        }
+        $designationIds = $designationIds->unique();
+
+        // Get designations and their KPIs
+        $designations = Designation::whereIn('id', $designationIds)
             ->where('factory_id', $factoryId)
             ->get();
 
@@ -408,7 +406,7 @@ class AuditUserRatings extends Page implements Forms\Contracts\HasForms
             return [
                 'kpi_id' => $kpi->id,
                 'kpi_name' => $kpi->name,
-                'kpi_description' => $kpi->description, // Add this line to include description
+                'kpi_description' => $kpi->description,
                 'weightage' => $kpi->weightage,
                 'designation_id' => $designation->id,
                 'designation_name' => $designation->name,
@@ -425,6 +423,28 @@ class AuditUserRatings extends Page implements Forms\Contracts\HasForms
             'department_id' => $this->department_id,
             'ratings' => $this->ratings,
         ]);
+    }
+
+    public function getUsersForDesignation($designationId)
+    {
+        if (!$this->department_id || !$designationId) {
+            return [];
+        }
+
+        // Updated to use many-to-many relationships with proper table references
+        return User::whereHas('departments', function ($query) {
+                $query->where('departments.id', $this->department_id);
+            })
+            ->whereHas('designations', function ($query) use ($designationId) {
+                $query->where('designations.id', $designationId);
+            })
+            ->where('factory_id', Auth::user()->factory_id)
+            ->orderBy('first_name')
+            ->get()
+            ->mapWithKeys(function ($user) {
+                return [$user->id => $user->first_name . ' ' . $user->last_name . ' (' . $user->email . ')'];
+            })
+            ->toArray();
     }
 
     public function submit()
@@ -485,8 +505,10 @@ class AuditUserRatings extends Page implements Forms\Contracts\HasForms
 
         $factoryId = Auth::user()->factory_id;
 
-        // Get all employees in this department
-        $allEmployees = User::where('department_id', $this->department_id)
+        // Updated to get all employees who belong to this department (many-to-many)
+        $allEmployees = User::whereHas('departments', function ($query) {
+                $query->where('departments.id', $this->department_id);
+            })
             ->where('factory_id', $factoryId)
             ->get();
 
@@ -541,8 +563,10 @@ class AuditUserRatings extends Page implements Forms\Contracts\HasForms
 
         $factoryId = Auth::user()->factory_id;
 
-        // Get all employees in department
-        $allEmployees = User::where('department_id', $this->department_id)
+        // Updated to get all employees who belong to this department (many-to-many)
+        $allEmployees = User::whereHas('departments', function ($query) {
+                $query->where('departments.id', $this->department_id);
+            })
             ->where('factory_id', $factoryId)
             ->get();
 

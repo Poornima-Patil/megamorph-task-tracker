@@ -14,7 +14,7 @@ enum TaskStatusEnum: int
     case Overdue = 7;
     case InProgress = 8;
     case NotStarted = 9;
-    case OnHold = 10;
+    case Pause = 10;
     case Approved = 11;
     case Rejected = 12;
     case ApprovalPending = 13;
@@ -42,7 +42,7 @@ enum TaskStatusEnum: int
             self::Overdue => 'overdue',
             self::InProgress => 'in_progress',
             self::NotStarted => 'not_started',
-            self::OnHold => 'on_hold',
+            self::Pause => 'pause',
             self::Approved => 'approved',
             self::Rejected => 'rejected',
             self::ApprovalPending => 'approval_pending',
@@ -67,7 +67,7 @@ enum TaskStatusEnum: int
             self::Overdue => 'Overdue',
             self::InProgress => 'In Progress',
             self::NotStarted => 'Not Started',
-            self::OnHold => 'On Hold',
+            self::Pause => 'Pause',
             self::Approved => 'Approved',
             self::Rejected => 'Rejected',
             self::ApprovalPending => 'Approval Pending',
@@ -107,7 +107,7 @@ enum TaskStatusEnum: int
             self::Overdue->value => 'Overdue',
             self::InProgress->value => 'In Progress',
             self::NotStarted->value => 'Not Started',
-            self::OnHold->value => 'On Hold',
+            self::Pause->value => 'Pause',
             self::Approved->value => 'Approved',
             self::Rejected->value => 'Rejected',
             self::ApprovalPending->value => 'Approval Pending',
@@ -141,7 +141,7 @@ enum TaskStatusEnum: int
             self::Overdue->name => 'Overdue',
             self::InProgress->name => 'In Progress',
             self::NotStarted->name => 'Not Started',
-            self::OnHold->name => 'On Hold',
+            self::Pause->name => 'Pause',
             self::Approved->name => 'Approved',
             self::Rejected->name => 'Rejected',
             self::ApprovalPending->name => 'Approval Pending',
@@ -164,14 +164,14 @@ enum TaskStatusEnum: int
                 self::Approved->value => self::Approved->getLabel(),            // ✅ Use ->value for integer
                 self::Completed->value => self::Completed->getLabel(),          // ✅ Use ->value for integer
                 self::InProgress->value => self::InProgress->getLabel(),        // ✅ Use ->value for integer
-                self::OnHold->value => self::OnHold->getLabel(),                // ✅ Use ->value for integer
+                self::Pause->value => self::Pause->getLabel(),                // ✅ Use ->value for integer
                 self::Rejected->value => self::Rejected->getLabel(),
                 self::UPDATE_RENEWAL->value => self::UPDATE_RENEWAL->getLabel(), // ✅ Use ->value for integer
                 self::INFOREQUESTED->value => self::INFOREQUESTED->getLabel(), // ✅ Use ->value for integer
             ],
             'Employee' => [
                 self::InProgress->value => self::InProgress->getLabel(),        // ✅ Use ->value for integer
-                self::OnHold->value => self::OnHold->getLabel(),                // ✅ Use ->value for integer
+                self::Pause->value => self::Pause->getLabel(),                // ✅ Use ->value for integer
                 self::Completed->value => self::Completed->getLabel(),
                 // self::INFOPROVIDED->value => self::INFOPROVIDED->getLabel()    // ✅ Use ->value for integer
             ],

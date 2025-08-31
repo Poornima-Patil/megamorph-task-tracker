@@ -22,8 +22,8 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Tables\Actions\Action;
-use App\Enums\TaskTemplateStatusEnum;
 use Filament\Tables\Actions;
+use App\Enums\TaskStatusEnum;
 
 class TaskTemplateResource extends Resource
 {
@@ -46,37 +46,7 @@ class TaskTemplateResource extends Resource
             ->columns([
                 TextColumn::make('name')
                     ->label('Task Name')
-                    ->searchable()
-                    ->formatStateUsing(function ($state, $record) {
-                        $html = '<div>';
-                        $html .= '<div class="font-medium text-gray-900 dark:text-white">' . e($state) . '</div>';
-
-                        if ($record->tags->count() > 0) {
-                            $html .= '<div class="mt-1.5 flex gap-1 overflow-hidden">'; // Remove flex-wrap to keep inline
-                            foreach ($record->tags->take(3) as $tag) { // Reduce to 3 tags for better inline display
-                                $bgColor = $tag->color ? $tag->color . '15' : 'rgb(243 244 246)';
-                                $textColor = $tag->color ?? 'rgb(75 85 99)';
-
-                                $html .= '<span class="inline-flex items-center px-1.5 py-0.5 rounded-md text-xs font-medium border whitespace-nowrap flex-shrink-0" style="background-color: ' . $bgColor . '; color: ' . $textColor . '; border-color: ' . $textColor . '30">';
-                                $html .= e($tag->name);
-                                $html .= '</span>';
-                            }
-
-                            // Show "+X more" if there are more than 3 tags
-                            if ($record->tags->count() > 3) {
-                                $remaining = $record->tags->count() - 3;
-                                $html .= '<span class="inline-flex items-center px-1.5 py-0.5 rounded-md text-xs font-medium bg-gray-100 text-gray-600 border border-gray-300 whitespace-nowrap flex-shrink-0">';
-                                $html .= '+' . $remaining;
-                                $html .= '</span>';
-                            }
-
-                            $html .= '</div>';
-                        }
-
-                        $html .= '</div>';
-                        return $html;
-                    })
-                    ->html(),
+                    ->searchable(),
                 TextColumn::make('department.name')->label('Department')
                 ->searchable(),
                 TextColumn::make('start_date')
@@ -137,8 +107,19 @@ class TaskTemplateResource extends Resource
                     ->label('One Time'),
                 TextColumn::make('status')
                 ->formatStateUsing(function (TaskTemplate $record) {
-                    return $record->status?->label() ?? 'Unknown';
-                })
+                    return $record->status?->getlabel() ?? 'Unknown';
+                }),
+                TextColumn::make('priority.name')
+                    ->label('Priority')
+                    ->searchable()
+                    ->sortable(),
+
+                TextColumn::make('required_documents')
+                    ->label('Required Documents')
+                    ->limit(30)
+                    ->wrap()
+                    ->default('-'),
+                TextColumn::make('tags.name'),
             ])
 
             ->actions([
@@ -152,14 +133,14 @@ class TaskTemplateResource extends Resource
                         ->visible(fn ($record) =>
                             auth()->user()->hasRole('Super Admin') &&
                             (
-                                ($record->status instanceof \App\Enums\TaskTemplateStatusEnum
+                                ($record->status instanceof \App\Enums\TaskStatusEnum
                                     ? $record->status->value
                                     : $record->status
-                                ) === \App\Enums\TaskTemplateStatusEnum::Pending_Approval->value
+                                ) === \App\Enums\TaskStatusEnum::ApprovalPending->value
                             )
                         )
                         ->action(function ($record) {
-                            $record->status = \App\Enums\TaskTemplateStatusEnum::Approved->value;
+                            $record->status = \App\Enums\TaskStatusEnum::Approved->value;
                             $record->save();
                         })
                         ->requiresConfirmation(),
@@ -170,10 +151,10 @@ class TaskTemplateResource extends Resource
                         ->visible(fn ($record) =>
                             auth()->user()->hasRole('Super Admin') &&
                             (
-                                ($record->status instanceof \App\Enums\TaskTemplateStatusEnum
+                                ($record->status instanceof \App\Enums\TaskStatusEnum
                                     ? $record->status->value
                                     : $record->status
-                                ) === \App\Enums\TaskTemplateStatusEnum::Pending_Approval->value
+                                ) === \App\Enums\TaskStatusEnum::ApprovalPending->value
                             )
                         )
                         ->form([
@@ -183,7 +164,7 @@ class TaskTemplateResource extends Resource
                                 ->nullable(),
                         ])
                         ->action(function ($record, array $data) {
-                            $record->status = \App\Enums\TaskTemplateStatusEnum::Rejected->value;
+                            $record->status = \App\Enums\TaskStatusEnum::Rejected->value;
                             $record->save();
                             // Optionally store $data['reason']
                         })
@@ -196,6 +177,22 @@ class TaskTemplateResource extends Resource
                 Tables\Actions\BulkActionGroup::make([
                     Tables\Actions\DeleteBulkAction::make(),
                 ]),
+            ])->filters([
+                Tables\Filters\SelectFilter::make('department')
+                    ->relationship('department', 'name')
+                    ->label('Department'),
+
+                Tables\Filters\SelectFilter::make('priority')
+                    ->relationship('priority', 'name')
+                    ->label('Priority'),
+                Tables\Filters\SelectFilter::make('status')
+                    ->options(collect(TaskStatusEnum::cases())->mapWithKeys(fn ($status) => [
+                        $status->value => $status->getlabel(),
+                    ])->toArray())
+                    ->label('Status'),
+                Tables\Filters\SelectFilter::make('tags')
+                    ->relationship('tags', 'name')
+                    ->label('Tags'),
             ]);
     }
 
@@ -223,7 +220,6 @@ class TaskTemplateResource extends Resource
                 SoftDeletingScope::class,
             ])
             ->where('is_template', false);
-
     }
 
     public static function getFormSchema(): array
@@ -358,8 +354,14 @@ class TaskTemplateResource extends Resource
                     if (!$departmentId || !$factoryId) {
                         return [];
                     }
-                    return \App\Models\User::where('department_id', $departmentId)
-                        ->pluck('first_name', 'id')
+                    return \App\Models\User::whereHas('departments', function ($query) use ($departmentId) {
+                        $query->where('department_id', $departmentId);
+                    })
+                        ->where('factory_id', $factoryId)
+                        ->get()
+                        ->mapWithKeys(function ($user) {
+                            return [$user->id => $user->first_name . ' ' . $user->last_name];
+                        })
                         ->toArray();
                 })
                 ->preload()
@@ -367,6 +369,7 @@ class TaskTemplateResource extends Resource
                 ->nullable()
                 ->required(fn() => auth()->user()->hasRole('manager'))
                 ->helperText('Assign this template to a user in your department'),
+
 
             CheckboxList::make('tags')
                 ->label('Tags')
@@ -387,7 +390,23 @@ class TaskTemplateResource extends Resource
                 ->searchable()
                 ->bulkToggleable()
                 ->columns(3)
-                ->helperText('Select relevant tags for this task template')
+                ->helperText('Select relevant tags for this task template'),
+            Select::make('priority_id')
+                ->label('Priority')
+                ->relationship('priority', 'name',
+                    modifyQueryUsing: fn ($query) =>
+                    $query->where('factory_id', auth()->user()->factory_id))
+                 ->searchable()
+                ->preload()
+                ->nullable()
+                ->helperText('Set the priority for this task template')
+                ->disabled(fn($record) => $record && $record->created_by !== auth()->id() && !auth()->user()->hasRole('manager'))
+                ->required(),
+            TextInput::make('required_documents')
+                ->label('Required Documents')
+                ->nullable()
+                ->helperText('Comma-separated list of required documents for this task to be considered complete')
+                ->disabled(fn($record) => $record && $record->created_by !== auth()->id()),
 
 
         ];

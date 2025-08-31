@@ -4,7 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use App\Enums\TaskTemplateStatusEnum;
+use App\Enums\TaskStatusEnum;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -30,7 +30,10 @@ class TaskTemplate extends Model
         'status',
         'is_one_time',
         'renewal_lead_days', // New field for renewal lead days
-        'is_template'
+        'is_template',
+        'priority_id',
+        'required_documents',
+        'factory_id',
     ];
 
     protected $casts = [
@@ -39,7 +42,7 @@ class TaskTemplate extends Model
         'repeat_date' => 'date',
         'expiry_date' => 'date',
         'is_renewal' => 'boolean',
-        'status' => TaskTemplateStatusEnum::class,
+        'status' => TaskStatusEnum::class,
         'is_one_time' => 'boolean',
 
     ];
@@ -173,5 +176,9 @@ class TaskTemplate extends Model
     public function factory(): BelongsTo
     {
         return $this->belongsTo(Factory::class);
+    }
+    public function priority()
+    {
+        return $this->belongsTo(Priority::class, 'priority_id');
     }
 }

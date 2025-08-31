@@ -33,25 +33,49 @@ class UserResource extends Resource
                 Forms\Components\Hidden::make('factory_id')
                     ->default(fn() => Auth::user()->factory_id)
                     ->required(),
-                Forms\Components\Select::make('department_id')
-                    ->label('Department')
-                    ->options(
-                        fn($get) =>
-                        Department::where('factory_id', $get('factory_id') ?? Auth::user()->factory_id)
-                            ->pluck('name', 'id')
-                    )
-                    ->required()
-                    ->reactive(),
+
+
+                Forms\Components\Select::make('department_ids')
+    ->label('Department')
+                    ->relationship('departments', 'name')
+    ->options(function () {
+        $factoryId = Auth::user()->factory_id;
+        return Department::where('factory_id', $factoryId)
+            ->pluck('name', 'id')
+            ->toArray();
+    })
+            ->required()
+            ->reactive()
+            ->multiple(),
+
                 Forms\Components\Select::make('designation_id')
                     ->label('Designation')
-                    ->options(
-                        fn($get) =>
-                        Designation::where('department_id', $get('department_id'))
+                    ->relationship('designations', 'name')
+                    ->options(function ($get) {
+                        $departmentIds = $get('department_ids');
+                        if (empty($departmentIds)) {
+                            return [];
+                        }
+                        $departmentIds = is_array($departmentIds) ? $departmentIds : [$departmentIds];
+
+                        return Designation::whereIn('department_id', $departmentIds)
                             ->where('factory_id', $get('factory_id') ?? Auth::user()->factory_id)
-                            ->pluck('name', 'id')
-                    )
+                            ->with('department')
+                            ->get()
+                            ->mapWithKeys(function ($designation) {
+                                $deptName = $designation->department->name ?? '';
+                                return [
+                                    $designation->id => "{$deptName} - {$designation->name}"
+                                ];
+                            })
+                            ->toArray();
+                    })
                     ->required()
-                    ->reactive(),
+                    ->reactive()
+                    ->preload()
+                     ->multiple(),
+
+
                 Forms\Components\TextInput::make('password')
                     ->password()
                     ->required()
@@ -78,8 +102,8 @@ class UserResource extends Resource
                 Tables\Columns\TextColumn::make('first_name')->searchable(),
                 Tables\Columns\TextColumn::make('last_name')->searchable(),
                 Tables\Columns\TextColumn::make('email')->searchable(),
-                Tables\Columns\TextColumn::make('department.name')->label('Department'),
-                Tables\Columns\TextColumn::make('designation.name')->label('Designation'),
+                Tables\Columns\TextColumn::make('departments.name')->searchable(),
+                Tables\Columns\TextColumn::make('designations.name')->searchable(),
                 Tables\Columns\TextColumn::make('factory.name')->label('Factory'),
                 Tables\Columns\BooleanColumn::make('is_approver')->label('Is Approver'),
                 Tables\Columns\TextColumn::make('roles.name')->label('Roles'),
