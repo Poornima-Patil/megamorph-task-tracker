@@ -128,8 +128,7 @@
 
             <div class="detail-row">
                 <span class="label">Created By:</span>
-                <span class="value">{{ $notifyUser->first_name ?? 'Unknown' }} {{  ?? '' }}</span>
-            </div>
+                <span class="value">{{ $task->user->first_name ?? 'Unknown' }} {{ $task->user->last_name ?? '' }}</span>            </div>
 
             <div class="detail-row">
                 <span class="label">Status:</span>

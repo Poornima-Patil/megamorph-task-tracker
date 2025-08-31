@@ -13,7 +13,7 @@ class PermissionSeeder extends Seeder
                      'task_frequency','task_template', 'task_template',
                     'task_occurrence',
                     'task_group', 'kpi_rating', 'designation', 'kpi',
-            'tag'];
+            'tag' , 'priority'];
 
         $actions = ['view', 'create', 'edit', 'delete'];
 
