@@ -177,7 +177,7 @@ class MarkDelayedTasks extends Command
             TaskStatusEnum::Overdue->getLabel(),
             TaskStatusEnum::InProgress->getLabel(),
             TaskStatusEnum::NotStarted->getLabel(),
-            TaskStatusEnum::OnHold->getLabel(),
+            TaskStatusEnum::Pause->getLabel(),
             TaskStatusEnum::Approved->getLabel(),
             TaskStatusEnum::Rejected->getLabel(),
             TaskStatusEnum::ApprovalPending->getLabel(),

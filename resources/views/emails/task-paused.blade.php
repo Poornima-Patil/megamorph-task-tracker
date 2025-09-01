@@ -109,12 +109,12 @@
             </div>
             <div class="detail-row">
                 <span class="detail-label">Paused By:</span>
-                <span class="detail-value">{{ $assignedUser->getFilamentname() ?? 'System' }}</span>
+                <span class="detail-value">{{ $assignedUser?->getFilamentName() ?? 'System' }}</span>
             </div>
             <div class="detail-row">
-                <span class="detail-label">Dependency  To Resolve :</span>
-                <span class="detail-value">{{ $pausedUser->getFilamentName() ?? 'Unassigned' }}</span>
-
+                <span class="detail-label">Dependency To Resolve:</span>
+                <span class="detail-value">{{ $pausedUser?->getFilamentName() ?? 'Unassigned' }}</span>
+            </div>
         </div>
 
         @if($pauseMessage)

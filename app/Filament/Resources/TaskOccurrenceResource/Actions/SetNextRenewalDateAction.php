@@ -29,13 +29,11 @@ class SetNextRenewalDateAction
                         ->subDays($template->renewal_lead_days)
                         ->toDateString();
 
-                    // Update template repeat_date and occurrence due_date
-                    $template->update(['repeat_date' => $repeatDate]);
+                    // Update template repeat_date and expiry_date
                     $template->update([
+                        'repeat_date' => $repeatDate,
                         'expiry_date' => $data['next_renewal_date'],
                         'due_date' => $repeatDate,
-                        'status' => \App\Enums\TaskStatusEnum::Completed->value,
-                        'completed_at' => now(),
                     ]);
 
                     \App\Models\TaskStatusLog::create([
