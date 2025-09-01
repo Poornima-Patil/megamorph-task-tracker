@@ -22,7 +22,7 @@ class TaskAssignedNotification extends Mailable
     /**
      * Create a new message instance.
      */
-    public function __construct(TaskOccurrence $taskOccurrence, User $assignedUser,string $pauseMessage = '')
+    public function __construct(TaskOccurrence $taskOccurrence, User $assignedUser, string $pauseMessage = '', User $pausedUser = null)
     {
         $this->taskOccurrence = $taskOccurrence;
         $this->assignedUser = $assignedUser;

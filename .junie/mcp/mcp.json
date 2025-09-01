@@ -1,0 +1,11 @@
+{
+    "mcpServers": {
+        "laravel-boost": {
+            "command": "/Users/poornimapatil/Library/Application Support/Herd/bin/php84",
+            "args": [
+                "/Users/poornimapatil/Herd/recurring-tasks-tracker/artisan",
+                "boost:mcp"
+            ]
+        }
+    }
+}
