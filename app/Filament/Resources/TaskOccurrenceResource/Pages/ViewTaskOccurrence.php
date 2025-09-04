@@ -12,19 +12,19 @@ class ViewTaskOccurrence extends ViewRecord
 {
     protected static string $resource = TaskOccurrenceResource::class;
 
-    /*protected function getHeaderActions(): array
+    protected function getHeaderActions(): array
     {
         return [
             // Standard actions
-            Action::EditAction::make()
-                ->color('primary')
-            ->disabled(fn ($record) => $record->status === TaskStatusEnum::Pause),
+            // Action::EditAction::make()
+            //     ->color('primary')
+            // ->disabled(fn ($record) => $record->status === TaskStatusEnum::Pause),
 
             // ✅ Approval actions in the header (top-left area)
-            ApprovalActions::approve(),
-            ApprovalActions::reject(),
+            // ApprovalActions::approve(),
+            // ApprovalActions::reject(),
         ];
-    }*/
+    }
 
     // Optional: Add custom infolist to show task details nicely
     public function getTitle(): string

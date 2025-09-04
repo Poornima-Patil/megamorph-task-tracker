@@ -25,6 +25,7 @@ class ConsoleCommands extends Page
 
     public ?array $generateData = [];
     public ?array $markDelayedData = [];
+    public ?array $notificationsData = [];
     public string $commandOutput = '';
 
     public static function canAccess(): bool
@@ -41,6 +42,12 @@ class ConsoleCommands extends Page
 
         $this->markDelayedData = [
             'dry_run' => true,
+            'factory_id' => Auth::user()->factory_id,
+        ];
+
+        $this->notificationsData = [
+            'type' => 'all',
+            'test_mode' => true,
             'factory_id' => Auth::user()->factory_id,
         ];
     }
@@ -102,6 +109,49 @@ class ConsoleCommands extends Page
                 ])
                 ->action(function (array $data) {
                     $this->executeMarkDelayed($data);
+                }),
+
+            Action::make('sendNotifications')
+                ->label('Send Task Notifications')
+                ->icon('heroicon-o-bell')
+                ->color('success')
+                ->form([
+                    Section::make('Send Task Notifications')
+                        ->description('Send email and WhatsApp notifications for tasks (reminders, overdue notices)')
+                        ->icon('heroicon-o-bell')
+                        ->schema([
+                            Select::make('type')
+                                ->label('Notification Type')
+                                ->required()
+                                ->options([
+                                    'reminder' => 'Reminder (24h before due)',
+                                    'overdue' => 'Overdue Notifications',
+                                    'all' => 'All Notifications (Reminder + Overdue)',
+                                ])
+                                ->default('all')
+                                ->helperText('Choose which type of notifications to send'),
+
+                            Toggle::make('test_mode')
+                                ->label('Test Mode')
+                                ->helperText('Enable to prevent sending actual emails (WhatsApp messages will still be sent)')
+                                ->default(true),
+
+                            Select::make('factory_id')
+                                ->label('Factory')
+                                ->helperText('Leave empty to use your assigned factory')
+                                ->options(Factory::pluck('name', 'id'))
+                                ->placeholder('Use your factory (' . (Auth::user()->factory?->name ?? 'Not Set') . ')')
+                                ->default(Auth::user()->factory_id),
+
+                            TextInput::make('user_id')
+                                ->label('Specific User ID (Optional)')
+                                ->helperText('Send notifications only for this specific user ID')
+                                ->numeric()
+                                ->placeholder('Leave empty for all users'),
+                        ])
+                ])
+                ->action(function (array $data) {
+                    $this->executeTaskNotifications($data);
                 }),
         ];
     }
@@ -192,6 +242,79 @@ class ConsoleCommands extends Page
 
             if ($exitCode === 0) {
                 $message = $dryRun ? 'Dry run completed successfully' : 'Tasks marked as delayed successfully';
+                Notification::make()
+                    ->title('Success')
+                    ->body($message)
+                    ->success()
+                    ->send();
+            } else {
+                Notification::make()
+                    ->title('Command Failed')
+                    ->body('The command completed with errors')
+                    ->warning()
+                    ->send();
+            }
+
+        } catch (\Exception $e) {
+            $this->commandOutput .= "\nError: " . $e->getMessage();
+
+            Notification::make()
+                ->title('Error')
+                ->body('An error occurred while executing the command: ' . $e->getMessage())
+                ->danger()
+                ->send();
+        }
+    }
+
+    public function executeTaskNotifications(array $data): void
+    {
+        try {
+            $type = $data['type'] ?? 'all';
+            $testMode = $data['test_mode'] ?? true;
+            $factoryId = $data['factory_id'] ?? Auth::user()->factory_id;
+            $userId = $data['user_id'] ?? null;
+
+            $this->commandOutput = "Executing: notifications:send-tasks\n";
+            $this->commandOutput .= "Parameters: --type={$type}";
+
+            if ($testMode) {
+                $this->commandOutput .= " --test";
+            }
+
+            if (!empty($factoryId)) {
+                $this->commandOutput .= " --factory={$factoryId}";
+            }
+
+            if (!empty($userId)) {
+                $this->commandOutput .= " --user={$userId}";
+            }
+
+            $this->commandOutput .= "\n\n";
+
+            $options = ['--type' => $type];
+            
+            if ($testMode) {
+                $options['--test'] = true;
+            }
+            
+            if (!empty($factoryId)) {
+                $options['--factory'] = $factoryId;
+            }
+            
+            if (!empty($userId)) {
+                $options['--user'] = $userId;
+            }
+
+            $exitCode = Artisan::call('notifications:send-tasks', $options);
+            $output = Artisan::output();
+
+            $this->commandOutput .= $output;
+
+            if ($exitCode === 0) {
+                $message = $testMode 
+                    ? 'Task notifications processed successfully (Test Mode - No emails sent)' 
+                    : 'Task notifications sent successfully';
+                    
                 Notification::make()
                     ->title('Success')
                     ->body($message)

@@ -12,6 +12,7 @@ use App\Mail\TaskReminderNotification;
 use App\Mail\TaskOverdueNotification;
 use App\Mail\WeeklyTaskSummaryNotification;
 use App\Enums\TaskStatusEnum;
+use App\Services\HelofyService;
 
 class SendTaskNotifications extends Command
 {
@@ -76,13 +77,16 @@ class SendTaskNotifications extends Command
 
         $sentCount = 0;
         foreach ($tasks as $task) {
-            if (!$task->assignee) continue;
+            if (!$task->assignee) contiexitnue;
 
             try {
                 if (!$testMode) {
                     Mail::to($task->assignee->email)
                         ->send(new TaskReminderNotification($task, $task->assignee, 1));
                 }
+
+                // Send WhatsApp notification
+                $this->sendReminderWhatsAppNotification($task, 1);
 
                 $this->line("✅ Reminder sent to {$task->assignee->email} for: {$task->taskTemplate->name} (Factory: {$task->factory_id})");
                 $sentCount++;
@@ -127,6 +131,9 @@ class SendTaskNotifications extends Command
                     Mail::to($task->assignee->email)
                         ->send(new TaskOverdueNotification($task, $task->assignee, abs($daysPastDue)));
                 }
+
+                // Send WhatsApp notification
+                $this->sendOverdueWhatsAppNotification($task, abs($daysPastDue));
 
                 $this->line("🚨 Overdue notice sent to {$task->assignee->email} for: {$task->taskTemplate->name} ({$daysPastDue} days overdue, Factory: {$task->factory_id})");
                 $sentCount++;
@@ -184,6 +191,9 @@ class SendTaskNotifications extends Command
                         ->send(new WeeklyTaskSummaryNotification($user, $weeklyTasks));
                 }
 
+                // Send WhatsApp notification
+                $this->sendWeeklyWhatsAppNotification($user, $weeklyTasks);
+
                 $taskCount = $weeklyTasks->count();
                 $this->line("📋 Weekly summary sent to {$user->email} ({$taskCount} tasks)");
                 $sentCount++;
@@ -198,5 +208,88 @@ class SendTaskNotifications extends Command
         }
 
         $this->info("📊 Sent {$sentCount} weekly summary notifications");
+    }
+
+    private function sendReminderWhatsAppNotification(TaskOccurrence $task, int $daysUntilDue): void
+    {
+        if (!$task->assignee || !$task->assignee->contact_number) {
+            return;
+        }
+
+        try {
+            $helofyService = app(HelofyService::class);
+            $assigneeName = $task->assignee->name ?? $task->assignee->first_name . ' ' . $task->assignee->last_name;
+
+            $result = $helofyService->sendTaskReminderNotification(
+                $task->assignee->contact_number,
+                $assigneeName,
+                $task->taskTemplate->name ?? 'Task',
+                $task->taskTemplate->description ?? 'No description available',
+                $task->due_date ? $task->due_date->format('Y-m-d') : 'Not specified',
+                $daysUntilDue
+            );
+
+            if ($result) {
+                $this->line("📱 WhatsApp reminder sent to {$task->assignee->contact_number}");
+            }
+        } catch (\Exception $e) {
+            $this->error("❌ Failed to send WhatsApp reminder: " . $e->getMessage());
+        }
+    }
+
+    private function sendOverdueWhatsAppNotification(TaskOccurrence $task, int $daysOverdue): void
+    {
+        if (!$task->assignee || !$task->assignee->contact_number) {
+            return;
+        }
+
+        try {
+            $helofyService = app(HelofyService::class);
+            $assigneeName = $task->assignee->name ?? $task->assignee->first_name . ' ' . $task->assignee->last_name;
+
+            $result = $helofyService->sendTaskOverdueNotification(
+                $task->assignee->contact_number,
+                $assigneeName,
+                $task->taskTemplate->name ?? 'Task',
+                $task->due_date ? $task->due_date->format('Y-m-d') : 'Not specified',
+                $daysOverdue
+            );
+
+            if ($result) {
+                $this->line("📱 WhatsApp overdue notice sent to {$task->assignee->contact_number}");
+            }
+        } catch (\Exception $e) {
+            $this->error("❌ Failed to send WhatsApp overdue notice: " . $e->getMessage());
+        }
+    }
+
+    private function sendWeeklyWhatsAppNotification(User $user, $weeklyTasks): void
+    {
+        if (!$user->contact_number) {
+            return;
+        }
+
+        try {
+            $helofyService = app(HelofyService::class);
+            $userName = $user->name ?? $user->first_name . ' ' . $user->last_name;
+
+            $totalTasks = $weeklyTasks->count();
+            $completedTasks = $weeklyTasks->where('status', TaskStatusEnum::Completed->value)->count();
+            $pendingTasks = $totalTasks - $completedTasks;
+
+            $result = $helofyService->sendWeeklyTaskSummaryNotification(
+                $user->contact_number,
+                $userName,
+                $totalTasks,
+                $completedTasks,
+                $pendingTasks
+            );
+
+            if ($result) {
+                $this->line("📱 WhatsApp weekly summary sent to {$user->contact_number}");
+            }
+        } catch (\Exception $e) {
+            $this->error("❌ Failed to send WhatsApp weekly summary: " . $e->getMessage());
+        }
     }
 }

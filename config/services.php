@@ -35,4 +35,11 @@ return [
         ],
     ],
 
+    'helofy' => [
+        'base_url' => env('HELOFY_BASE_URL', 'https://api.hellofy.ai'),
+        'api_key' => env('HELOFY_API_KEY'),
+        'api_secret' => env('HELOFY_API_SECRET'),
+        'waba_id' => env('HELOFY_WABA_ID', '1579065573501110'),
+    ],
+
 ];
